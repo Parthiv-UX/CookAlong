@@ -1,0 +1,158 @@
+import React, { useState } from 'react';
+import { Alert, Linking, ScrollView, StyleSheet, Switch, TextInput, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Banner, Button, Card, Icon, IconButton, Pill, Txt } from '../components/ui';
+import { colors, fonts, radius } from '../theme';
+import { testGeminiKey } from '../lib/gemini';
+import { ERROR_COPY, toAppError } from '../lib/errors';
+import { DEFAULT_MODEL, type Settings } from '../types';
+import { smartLeft, type AccountStatus } from '../lib/plan';
+
+type Props = {
+  settings: Settings;
+  onSave: (s: Settings) => Promise<void>;
+  onBack: () => void;
+  onClearRecipes: () => Promise<void>;
+  account: { label: string };
+  status: AccountStatus;
+  onUpgrade: () => void;
+  onSignOut: () => void;
+  onDeleteAccount: () => void;
+};
+
+export function SettingsScreen({ settings, onSave, onBack, onClearRecipes, account, status, onUpgrade, onSignOut, onDeleteAccount }: Props) {
+  const insets = useSafeAreaInsets();
+  const [s, setS] = useState<Settings>(settings);
+  const [show, setShow] = useState(false);
+  const [test, setTest] = useState<{ state: 'idle' | 'busy' | 'ok' | 'bad'; msg?: string }>({ state: 'idle' });
+  const [saved, setSaved] = useState(false);
+  const dirty = JSON.stringify(s) !== JSON.stringify(settings);
+
+  const runTest = async () => {
+    setTest({ state: 'busy' });
+    try {
+      await testGeminiKey(s.geminiKey.trim(), s.geminiModel.trim() || DEFAULT_MODEL);
+      setTest({ state: 'ok', msg: 'Google accepted the key.' });
+    } catch (e) {
+      const err = toAppError(e);
+      setTest({ state: 'bad', msg: `${ERROR_COPY[err.code].title}${err.detail ? ` (${err.detail})` : ''}` });
+    }
+  };
+
+  const save = async () => {
+    await onSave({ ...s, geminiKey: s.geminiKey.trim(), youtubeKey: s.youtubeKey.trim(), geminiModel: s.geminiModel.trim() || DEFAULT_MODEL });
+    setSaved(true);
+    setTimeout(() => setSaved(false), 1800);
+  };
+
+  return (
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+      <ScrollView contentContainerStyle={{ paddingTop: insets.top + 8, paddingBottom: 130, paddingHorizontal: 20, gap: 16 }} keyboardShouldPersistTaps="handled">
+        <View style={{ marginLeft: -10 }}>
+          <IconButton name="arrow-left" label="Back" onPress={onBack} testID="settings-back" />
+        </View>
+        <Txt variant="h1">Settings</Txt>
+
+        <Card style={{ gap: 12 }}>
+          <View style={styles.head}>
+            <Icon name="user" size={18} color={colors.tomato} />
+            <Txt variant="h2">Your account</Txt>
+          </View>
+          <Txt variant="body" numberOfLines={1} style={{ fontFamily: fonts.bold }}>{account.label}</Txt>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            {status.plan === 'paid' ? <Pill label="Cookalong Plus" tone="basil" icon="star" /> : <Pill label="Free plan" />}
+            <Txt variant="caption">{smartLeft(status)} of {status.limit} smart recipes left today</Txt>
+          </View>
+          {status.plan === 'paid' ? (
+            <Txt variant="caption">Your recipes are saved in the cloud and appear on every phone you sign in on.</Txt>
+          ) : (
+            <Button label="See Cookalong Plus" icon="star" small onPress={onUpgrade} testID="open-paywall" />
+          )}
+          <View style={{ flexDirection: 'row', gap: 10 }}>
+            <Button label="Sign out" icon="log-out" variant="secondary" small style={{ flex: 1 }} onPress={onSignOut} testID="sign-out" />
+            <Button label="Delete account" icon="trash-2" variant="danger" small style={{ flex: 1 }} onPress={() => Alert.alert('Delete your account?', 'This permanently deletes your account and any recipes saved in the cloud. Recipes on this phone stay until you delete them. This cannot be undone.', [{ text: 'Keep my account', style: 'cancel' }, { text: 'Delete', style: 'destructive', onPress: onDeleteAccount }])} />
+          </View>
+        </Card>
+
+        <Card style={{ gap: 12 }}>
+          <View style={styles.head}>
+            <Icon name="cpu" size={18} color={colors.tomato} />
+            <Txt variant="h2">Your own Gemini key (optional)</Txt>
+          </View>
+          <Txt variant="bodySoft">Cookalong already includes the AI. If you add your own free Gemini key, recipes use your key instead: no daily limit, and the Plus smart extras (workarounds, watching videos without captions) are open to you.</Txt>
+          <View style={{ gap: 6 }}>
+            <Txt variant="label">1. Get a key</Txt>
+            <Button label="Open Google AI Studio" icon="external-link" variant="secondary" small onPress={() => void Linking.openURL('https://aistudio.google.com/apikey')} />
+            <Txt variant="caption">Sign in, tap Create API key, copy it.</Txt>
+          </View>
+          <View style={{ gap: 6 }}>
+            <Txt variant="label">2. Paste it here</Txt>
+            <View style={styles.field}>
+              <TextInput testID="gemini-key" value={s.geminiKey} onChangeText={(v) => setS({ ...s, geminiKey: v })} placeholder="AIza…" placeholderTextColor={colors.inkFaint} secureTextEntry={!show} autoCapitalize="none" autoCorrect={false} style={styles.input} />
+              <IconButton name={show ? 'eye-off' : 'eye'} label={show ? 'Hide key' : 'Show key'} onPress={() => setShow(!show)} size={18} />
+            </View>
+          </View>
+          <View style={{ gap: 6 }}>
+            <Txt variant="label">Model</Txt>
+            <View style={styles.field}>
+              <TextInput value={s.geminiModel} onChangeText={(v) => setS({ ...s, geminiModel: v })} placeholder={DEFAULT_MODEL} placeholderTextColor={colors.inkFaint} autoCapitalize="none" autoCorrect={false} style={styles.input} />
+            </View>
+            <Txt variant="caption">Leave as is unless Google renames it. The free plan only includes some models.</Txt>
+          </View>
+          <Button testID="test-key" label="Test key" icon="check-circle" variant="secondary" small loading={test.state === 'busy'} disabled={!s.geminiKey.trim()} onPress={runTest} />
+          {test.state === 'ok' ? <Banner tone="basil" icon="check-circle">{test.msg}</Banner> : null}
+          {test.state === 'bad' ? <Banner tone="tomato" icon="alert-circle">{test.msg}</Banner> : null}
+        </Card>
+
+        <Card style={{ gap: 12 }}>
+          <View style={styles.head}>
+            <Icon name="youtube" size={18} color={colors.tomato} />
+            <Txt variant="h2">YouTube key (optional, Plus)</Txt>
+          </View>
+          <Txt variant="bodySoft">Lets me read the video description and the creator's own comments, which often hold exact amounts. Free, but takes a few minutes to set up. Part of Plus, or free if you use your own Gemini key.</Txt>
+          <Button label="How to get a YouTube Data API key" icon="external-link" variant="secondary" small onPress={() => void Linking.openURL('https://developers.google.com/youtube/v3/getting-started')} />
+          <View style={styles.field}>
+            <TextInput testID="youtube-key" value={s.youtubeKey} onChangeText={(v) => setS({ ...s, youtubeKey: v })} placeholder="AIza…" placeholderTextColor={colors.inkFaint} secureTextEntry={!show} autoCapitalize="none" autoCorrect={false} style={styles.input} />
+          </View>
+        </Card>
+
+        <Card style={{ gap: 12 }}>
+          <View style={[styles.head, { justifyContent: 'space-between' }]}>
+            <View style={{ flex: 1 }}>
+              <Txt variant="body" style={{ fontFamily: fonts.bold }}>Keep screen on while cooking</Txt>
+              <Txt variant="caption">So your hands stay free.</Txt>
+            </View>
+            <Switch value={s.keepAwake} onValueChange={(v) => setS({ ...s, keepAwake: v })} thumbColor={colors.white} trackColor={{ true: colors.basil, false: colors.line }} accessibilityLabel="Keep screen on while cooking" />
+          </View>
+        </Card>
+
+        <Card style={{ gap: 12 }}>
+          <View style={[styles.head, { justifyContent: 'space-between' }]}>
+            <View style={{ flex: 1 }}>
+              <Txt variant="body" style={{ fontFamily: fonts.bold }}>Read captions first (saves tokens)</Txt>
+              <Txt variant="caption">Sends Gemini the video's captions as text instead of the whole video, which uses far less of your free quota. If a video has no captions it falls back to watching the video. This reads YouTube's captions through an unofficial route, so it could stop working if YouTube changes it.</Txt>
+            </View>
+            <Switch testID="use-transcript" value={s.useTranscript} onValueChange={(v) => setS({ ...s, useTranscript: v })} thumbColor={colors.white} trackColor={{ true: colors.basil, false: colors.line }} accessibilityLabel="Read captions first" />
+          </View>
+        </Card>
+
+        <Banner tone="basil" icon="lock" title="What is sent where">
+          Keys you add are stored in the phone's secure storage. When you add a video, its public captions (or its link) are sent through Cookalong's server to Google's Gemini AI. On Google's free AI plan, Google may use that text to improve its products, so never add anything personal to a recipe.
+        </Banner>
+
+        <Button label="Delete all saved recipes" icon="trash-2" variant="danger" small onPress={onClearRecipes} />
+      </ScrollView>
+
+      <View style={[styles.bottom, { paddingBottom: insets.bottom + 12 }]}>
+        <Button testID="save-settings" label={saved ? 'Saved' : 'Save'} icon={saved ? 'check' : undefined} variant={saved ? 'basil' : 'primary'} disabled={!dirty && !saved} onPress={save} />
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  head: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  field: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.bg, borderRadius: radius.md, borderWidth: 1.5, borderColor: colors.line, paddingHorizontal: 12, minHeight: 48 },
+  input: { flex: 1, fontFamily: fonts.body, fontSize: 15, color: colors.ink, paddingVertical: 10, outlineStyle: 'none' } as never,
+  bottom: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 20, paddingTop: 12, backgroundColor: colors.bg, borderTopWidth: 1, borderTopColor: colors.line },
+});
