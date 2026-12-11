@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Alert, Linking, ScrollView, StyleSheet, Switch, TextInput, View } from 'react-native';
+import { Alert, Linking, ScrollView, Share, StyleSheet, Switch, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Banner, Button, Card, Icon, IconButton, Pill, Txt } from '../components/ui';
 import { colors, fonts, radius } from '../theme';
@@ -7,6 +7,7 @@ import { testGeminiKey } from '../lib/gemini';
 import { ERROR_COPY, toAppError } from '../lib/errors';
 import { DEFAULT_MODEL, type Settings } from '../types';
 import { smartLeft, type AccountStatus } from '../lib/plan';
+import { PRIVACY_URL, SITE_URL } from '../config';
 
 type Props = {
   settings: Settings;
@@ -89,7 +90,7 @@ export function SettingsScreen({ settings, onSave, onBack, onClearRecipes, accou
             <Icon name="cpu" size={18} color={colors.tomato} />
             <Txt variant="h2">Your own Gemini key (optional)</Txt>
           </View>
-          <Txt variant="bodySoft">Cooking Assist already includes the AI. If you add your own free Gemini key, recipes use your key instead: no daily limit, and the Plus smart extras (workarounds, watching videos without captions) are open to you.</Txt>
+          <Txt variant="bodySoft">Cooking Assist already includes the AI. If you add your own free Gemini key, new recipes use your key instead, with no daily limit from us (Google gives each free key its own daily allowance). Most people never need this.</Txt>
           <View style={{ gap: 6 }}>
             <Txt variant="label">1. Get a key</Txt>
             <Button label="Open Google AI Studio" icon="external-link" variant="secondary" small onPress={() => void Linking.openURL('https://aistudio.google.com/apikey')} />
@@ -140,15 +141,27 @@ export function SettingsScreen({ settings, onSave, onBack, onClearRecipes, accou
           <View style={[styles.head, { justifyContent: 'space-between' }]}>
             <View style={{ flex: 1 }}>
               <Txt variant="body" style={{ fontFamily: fonts.bold }}>Read captions first (saves tokens)</Txt>
-              <Txt variant="caption">Sends Gemini the video's captions as text instead of the whole video, which uses far less of your free quota. If a video has no captions it falls back to watching the video. This reads YouTube's captions through an unofficial route, so it could stop working if YouTube changes it.</Txt>
+              <Txt variant="caption">Only matters with your own Gemini key (the shared AI always reads captions first). Sends Gemini the captions as text instead of the whole video, which uses far less of your quota. This reads YouTube's captions through an unofficial route, so it could stop working if YouTube changes it.</Txt>
             </View>
             <Switch testID="use-transcript" value={s.useTranscript} onValueChange={(v) => setS({ ...s, useTranscript: v })} thumbColor={colors.white} trackColor={{ true: colors.basil, false: colors.line }} accessibilityLabel="Read captions first" />
           </View>
         </Card>
 
         <Banner tone="basil" icon="lock" title="What is sent where">
-          Keys you add are stored in the phone's secure storage. When you add a video, its public captions (or its link) are sent through Cooking Assist's server to Google's Gemini AI. On Google's free AI plan, Google may use that text to improve its products, so never add anything personal to a recipe.
+          No account is needed: the app uses an anonymous guest ID. When you add a video, its public captions (or its link) go through Cooking Assist's server to Google's Gemini AI, and the finished recipe is kept so the next cook of that video gets it instantly. On Google's free AI plan Google may use that text to improve its products. Your voice is understood by your phone's own speech service and never sent to us; the microphone is on only while Hands-free is on. Keys you add stay in this phone's secure storage.
         </Banner>
+        <View style={{ flexDirection: 'row', gap: 10 }}>
+          <Button label="Privacy policy" icon="file-text" variant="secondary" small style={{ flex: 1 }} onPress={() => void Linking.openURL(PRIVACY_URL)} testID="open-privacy" />
+          <Button
+            label="Tell a friend"
+            icon="share-2"
+            variant="secondary"
+            small
+            style={{ flex: 1 }}
+            testID="share-app"
+            onPress={() => void Share.share({ message: `I cook along with YouTube recipes using Cooking Assist: steps that wait for you, big quantities, and "Hey Cook" voice. Get it free: ${SITE_URL}` })}
+          />
+        </View>
 
         <Button label="Delete all saved recipes" icon="trash-2" variant="danger" small onPress={onClearRecipes} />
       </ScrollView>

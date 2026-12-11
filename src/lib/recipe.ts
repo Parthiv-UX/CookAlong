@@ -75,7 +75,8 @@ export function assertUsable(ai: AiRecipeRaw, videoId: string): void {
   }
   const lang = ai.recipeLanguage.toLowerCase();
   if (lang === 'none') throw new AppError('NO_ENGLISH_TRANSCRIPT', 'no speech or written recipe', videoId);
-  if (!isEnglishCode(lang)) throw new AppError('NOT_ENGLISH', `recipe language: ${ai.recipeLanguage}`, videoId);
+  // Any spoken language is fine: the AI writes the recipe in English (Hindi, Tamil, Bengali… recipes are
+  // half of what Indian cooks watch). Only "no speech and nothing written" is a dead end.
   if (ai.steps.length < 2 || ai.ingredients.length < 1) {
     throw new AppError('RECIPE_UNCLEAR', `steps=${ai.steps.length} ingredients=${ai.ingredients.length}`, videoId);
   }

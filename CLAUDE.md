@@ -4,6 +4,10 @@ Cookalong is an open-source Android app (Expo / React Native, TypeScript). You p
 
 The owner is a **product designer, not a developer**. Explain things in plain language, keep commits small, and never ask them to run commands unless unavoidable. They judge the result by using the app on a phone.
 
+## Launch docs
+`LAUNCH.md` (floor/ceiling, money), `SHIPPING.md` (go-live steps). Tests: `npm test` (app), `npm run test:sql`
+(schema + migration in Postgres via PGlite), `npm run test:server` (edge function, needs Deno), `npm run smoke` (live backend).
+
 ## Design source of truth (read first)
 
 The product design is Parthiv's **Cooking Assist** (Figma file "Inclusive Design": pages *Design System* and *Cooking Assist v2*;

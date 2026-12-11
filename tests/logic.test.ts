@@ -67,7 +67,8 @@ test('AI recipe validation + error mapping gives specific errors', () => {
   const ok = validateAiRecipe(GOOD_AI);
   assert.doesNotThrow(() => assertUsable(ok, ID));
   const code = (o: object) => { try { assertUsable(validateAiRecipe({ ...GOOD_AI, ...o }), ID); return 'ok'; } catch (e) { return (e as AppError).code; } };
-  assert.equal(code({ recipeLanguage: 'es' }), 'NOT_ENGLISH');
+  assert.equal(code({ recipeLanguage: 'es' }), 'ok', 'any spoken language is accepted; the recipe is written in English');
+  assert.equal(code({ recipeLanguage: 'hi' }), 'ok');
   assert.equal(code({ recipeLanguage: 'en-GB' }), 'ok');
   assert.equal(code({ recipeLanguage: 'none' }), 'NO_ENGLISH_TRANSCRIPT');
   assert.equal(code({ isRecipe: false, problem: 'a vlog' }), 'NOT_A_RECIPE');
@@ -253,7 +254,7 @@ test('pipeline: AI path, language error, soft fallback and hard failures', async
   assert.equal(r.recipe.steps.length, 3);
 
   const code = async (p: Promise<unknown>) => { try { await p; return 'ok'; } catch (e) { return (e as AppError).code; } };
-  assert.equal(await code(processVideo(`https://youtu.be/${ID}`, withKeys, undefined, { deps: { oembed: okOembed, gemini: gem({ ...GOOD_AI, recipeLanguage: 'de' }) } })), 'NOT_ENGLISH');
+  assert.equal(await code(processVideo(`https://youtu.be/${ID}`, withKeys, undefined, { deps: { oembed: okOembed, gemini: gem({ ...GOOD_AI, recipeLanguage: 'de' }) } })), 'ok', 'a German video still gives an English recipe');
   assert.equal(await code(processVideo(`https://youtu.be/${ID}`, withKeys, undefined, { deps: { oembed: okOembed, gemini: gem({ ...GOOD_AI, isRecipe: false }) } })), 'NOT_A_RECIPE');
   const throws = (c: any) => (async () => { throw new AppError(c); }) as never;
   assert.equal(await code(processVideo(`https://youtu.be/${ID}`, withKeys, undefined, { deps: { oembed: okOembed, gemini: throws('AI_KEY_INVALID') } })), 'AI_KEY_INVALID');
@@ -274,9 +275,13 @@ test('transcript: parsing, track choice, formatting', () => {
   assert.deepEqual(parseTimedText('nonsense'), []);
   const tracks = [{ languageCode: 'de' }, { languageCode: 'en', kind: 'asr' }, { languageCode: 'en' }];
   assert.equal(pickTrack(tracks), tracks[2]);
-  assert.equal(pickTrack(tracks.slice(0, 2)), tracks[1]);
+  assert.equal(pickTrack(tracks.slice(0, 2)), tracks[0], 'hand-written (de) beats auto-generated English');
   assert.equal(pickTrack([tracks[0]]), tracks[0]);
   assert.equal(pickTrack([]), undefined);
+  // Live-test shapes (12 Dec 2026): Hindi-only auto captions, and hand-written Hindi beside auto English.
+  assert.equal(pickTrack([{ languageCode: 'hi', kind: 'asr' }])?.languageCode, 'hi');
+  assert.equal(pickTrack([{ languageCode: 'en', kind: 'asr' }, { languageCode: 'hi' }])?.languageCode, 'hi', 'hand-written Hindi beats auto English');
+  assert.equal(pickTrack([{ languageCode: 'en-GB' }, { languageCode: 'hi', kind: 'asr' }])?.languageCode, 'en-GB');
   assert.equal(formatTranscript([{ start: 5, text: 'a' }, { start: 3725, text: 'b' }]), '[0:05] a\n[1:02:05] b');
   assert.equal(isUsableTranscript(null), false);
   assert.equal(isUsableTranscript([{ start: 0, text: 'too short' }]), false);
@@ -347,14 +352,15 @@ test('player page: commands, self-stop, safe interpolation', () => {
 
 test('plans: features, shelf limit, status parsing', () => {
   const free = featuresFor('free', false);
-  assert.deepEqual([free.cloudSync, free.unlimitedRecipes, free.videoFallback, free.adapt, free.comments], [false, false, false, false, false]);
+  // Launch rules: no shelf limit and video fallback for everyone (server-budgeted); cloud/adapt/comments stay Plus.
+  assert.deepEqual([free.cloudSync, free.unlimitedRecipes, free.videoFallback, free.adapt, free.comments], [false, true, true, false, false]);
   const plus = featuresFor('paid', false);
   assert.ok(Object.values(plus).every(Boolean));
   const own = featuresFor('free', true); // own Gemini key: AI extras open, cloud + shelf stay Plus
-  assert.deepEqual([own.videoFallback, own.adapt, own.comments, own.cloudSync, own.unlimitedRecipes], [true, true, true, false, false]);
+  assert.deepEqual([own.videoFallback, own.adapt, own.comments, own.cloudSync, own.unlimitedRecipes], [true, true, true, false, true]);
   const mk = (n: number, source = 'video') => Array.from({ length: n }, () => ({ source }));
   assert.equal(atRecipeLimit(free, mk(FREE_RECIPE_LIMIT - 1) as never), false);
-  assert.equal(atRecipeLimit(free, mk(FREE_RECIPE_LIMIT) as never), true);
+  assert.equal(atRecipeLimit(free, mk(FREE_RECIPE_LIMIT * 20) as never), false, 'no shelf limit: saved recipes cost nothing');
   assert.equal(atRecipeLimit(plus, mk(50) as never), false);
   assert.equal(savedCount([...mk(2), ...mk(3, 'sample')] as never), 2, 'sample recipes do not count');
   assert.deepEqual(parseStatus({ plan: 'paid', used: 4, limit: 40, expiresAt: '2027-01-01T00:00:00Z' }), { plan: 'paid', used: 4, limit: 40, expiresAt: '2027-01-01T00:00:00Z', pending: 0 });
@@ -453,12 +459,16 @@ test('pipeline: free plan reads captions only; Plus may watch the video; own key
   assert.equal(seen.kind, 'extract');
   assert.equal(hasVideo(), false);
 
-  // free + no captions + no written recipe: Plus feature
-  assert.equal(await code(processVideo(U, noKey, undefined, { access: free, deps: { oembed: okOembed, gemini: gem, transcript: async () => null } })), 'PAID_VIDEO');
+  // free + no captions: the server-side AI watches the video (budgeted to 1/day on the server)
+  assert.equal(await code(processVideo(U, noKey, undefined, { access: free, deps: { oembed: okOembed, gemini: gem, transcript: async () => null } })), 'ok');
+  assert.equal(hasVideo(), true);
 
   // free + no captions, even with a YouTube key: reading the description is Plus too, so there is no written recipe to fall back on
   const ownYt = { ...noKey, youtubeKey: 'k' };
-  assert.equal(await code(processVideo(U, ownYt, undefined, { access: free, deps: { oembed: okOembed, dataApi: dataWith(DESC), gemini: gem, transcript: async () => null } })), 'PAID_VIDEO');
+  assert.equal(await code(processVideo(U, ownYt, undefined, { access: free, deps: { oembed: okOembed, dataApi: dataWith(DESC), gemini: gem, transcript: async () => null } })), 'ok');
+  // ...and when today's free video read is used up, the server says so in plain words
+  const vlimit = (async () => { throw new AppError('VIDEO_LIMIT'); }) as never;
+  assert.equal(await code(processVideo(U, noKey, undefined, { access: free, deps: { oembed: okOembed, gemini: vlimit, transcript: async () => null } })), 'VIDEO_LIMIT');
 });
 
 test('pipeline: Plus watches captionless videos; own key unlocks extras; comments are Plus', async () => {

@@ -77,7 +77,7 @@ export function buildExtractionPrompt(ctx: { title?: string; description?: strin
     `- Only fill an ingredient's "alternative" when the creator says it (in the video, description or comment). Do not suggest your own.`,
     `- For every step give start and end as clock strings of where in the video that action is shown. Steps must be in increasing time order and must not overlap. Use "" only if you really cannot tell.`,
     `- Add a timer only when the recipe tells the cook to wait or cook for a measurable duration (e.g. "simmer 20 minutes", "rest for an hour", "bake 25 minutes"). Convert to seconds. Ignore tiny moments like "stir for a few seconds".`,
-    `- recipeLanguage is the language the recipe is actually spoken or written in. Write all output text in English if you can, but report the real language in recipeLanguage.`,
+    `- recipeLanguage is the language the recipe is actually spoken or written in (Hindi, Tamil, Hinglish… are all fine). ALWAYS write every output text in clear, simple English, translating if needed, and keep Indian ingredient names cooks know (e.g. "jeera (cumin)", "hing (asafoetida)").`,
     `- confidence is "low" if you had to guess a lot, "medium" if some parts are vague, "high" if the recipe is clear.`,
   );
   if (ctx.title) parts.push(``, `VIDEO TITLE: ${ctx.title}`);

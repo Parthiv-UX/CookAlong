@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cooking Assist — cook along with any YouTube recipe</title>
+<meta name="description" content="Share a YouTube recipe to Cooking Assist. It turns the video into steps that wait for you, quantities you can read from across the kitchen, timers, and hands-free “Hey Cook” voice. Free for Android.">
+<meta property="og:title" content="Cooking Assist — cook along with any YouTube recipe">
+<meta property="og:description" content="Steps that wait for you. Quantities you can read from the stove. “Hey Cook, next.” Free for Android.">
+<meta property="og:image" content="img/measure.jpg">
+<meta name="theme-color" content="#245C45">
+<link rel="icon" href="favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  /* Cooking Assist design tokens (Figma "Inclusive Design" → Design System). */
+  :root{--primary:#245C45;--primary-pressed:#183F2F;--primary-container:#DDE9E1;--primary-ink:#0F3324;--bg:#FAF9F6;--surface:#FFF;--muted:#F1EFEA;--text:#1D211F;--text2:#545B57;--outline:#C9C5BC;--divider:#E4E1DA;--saffron:#E0912F;--saffron-c:#FBEBD5;--saffron-ink:#7A3E00}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:Inter,system-ui,sans-serif;font-size:16px;line-height:24px}
+  a{color:var(--primary)}
+  .wrap{max-width:1040px;margin:0 auto;padding:0 20px}
+  header{display:flex;align-items:center;justify-content:space-between;height:64px}
+  .brand{display:flex;align-items:center;gap:8px;font-weight:600;font-size:15px}
+  .app-icon{width:28px;height:28px;border-radius:8px;background:var(--primary);display:grid;place-items:center}
+  .hero{display:grid;grid-template-columns:1.1fr .9fr;gap:40px;align-items:center;padding:32px 0 56px}
+  h1{font-size:44px;line-height:50px;letter-spacing:-.66px;margin:0 0 16px;font-weight:700}
+  .lead{font-size:18px;line-height:28px;color:var(--text2);margin:0 0 28px}
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:56px;padding:0 24px;border-radius:16px;font-weight:600;font-size:17px;text-decoration:none;border:0}
+  .btn.primary{background:var(--primary);color:#fff}.btn.primary:hover{background:var(--primary-pressed)}
+  .btn.secondary{background:var(--surface);color:var(--text);border:1.5px solid var(--outline)}
+  .actions{display:flex;gap:12px;flex-wrap:wrap}
+  .note{font-size:13px;line-height:18px;color:var(--text2);margin-top:12px;font-weight:500}
+  .phones{display:flex;gap:16px;justify-content:center}
+  .phones img{width:220px;border-radius:28px;border:6px solid #1A1A1A;box-shadow:0 6px 24px rgba(20,23,23,.16)}
+  .phones img:last-child{margin-top:48px}
+  section{padding:48px 0;border-top:1px solid var(--divider)}
+  h2{font-size:28px;line-height:34px;letter-spacing:-.4px;margin:0 0 24px}
+  .steps{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+  .card{background:var(--surface);border:1px solid var(--divider);border-radius:16px;padding:20px}
+  .num{width:28px;height:28px;border-radius:14px;background:var(--primary-container);color:var(--primary-ink);display:grid;place-items:center;font-weight:600;font-size:13px;margin-bottom:12px}
+  .card h3{margin:0 0 6px;font-size:17px;line-height:22px}
+  .card p{margin:0;color:var(--text2);font-size:15px;line-height:22px}
+  .feats{display:grid;grid-template-columns:repeat(2,1fr);gap:16px}
+  .tag{display:inline-flex;gap:6px;align-items:center;background:var(--muted);color:var(--text2);border-radius:999px;padding:4px 12px;font-size:13px;font-weight:600;margin-bottom:10px}
+  .tag.saffron{background:var(--saffron-c);color:var(--saffron-ink)}
+  .install ol{margin:0;padding-left:20px;color:var(--text2)} .install li{margin:6px 0}
+  details{background:var(--surface);border:1px solid var(--divider);border-radius:14px;padding:14px 18px;margin-bottom:10px}
+  summary{font-weight:600;cursor:pointer}
+  details p{color:var(--text2);margin:10px 0 0}
+  footer{padding:32px 0 48px;color:var(--text2);font-size:14px;border-top:1px solid var(--divider)}
+  @media (max-width:820px){.hero{grid-template-columns:1fr}.phones img{width:44%}.steps,.feats{grid-template-columns:1fr}h1{font-size:34px;line-height:40px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand"><span class="app-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none"><circle cx="9" cy="13" r="6" stroke="#fff" stroke-width="2"/><path d="M15 10L22 5" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg></span>Cooking Assist</div>
+    <a href="privacy.html">Privacy</a>
+  </header>
+
+  <div class="hero">
+    <div>
+      <h1>Cook along with any YouTube recipe.</h1>
+      <p class="lead">Share a recipe video to Cooking Assist. It turns it into steps that wait for you, quantities you can read from the stove, timers that keep running, and “Hey Cook, next” for when your hands are messy.</p>
+      <div class="actions">
+        <a class="btn primary" id="download" href="https://github.com/SynicaL117/Cookalong-collab/releases/latest">Download for Android (free)</a>
+        <a class="btn secondary" href="#install">How to install</a>
+      </div>
+      <p class="note">Free. No account. Works with recipes in English, Hindi and other languages. iPhone not yet.</p>
+    </div>
+    <div class="phones">
+      <img src="img/measure.jpg" alt="Cooking Mode: Mix the dry ingredients, with large quantities: 1½ cups flour, 1 tbsp baking powder">
+      <img src="img/timer.jpg" alt="A wait step with a large running timer">
+    </div>
+  </div>
+
+  <section>
+    <h2>How it works</h2>
+    <div class="steps">
+      <div class="card"><div class="num">1</div><h3>Share from YouTube</h3><p>Open a recipe video, tap Share, choose Cooking Assist. Nothing to type, no sign-up.</p></div>
+      <div class="card"><div class="num">2</div><h3>“Cook this recipe?”</h3><p>In about a minute the video becomes steps, each linked to its moment in the video.</p></div>
+      <div class="card"><div class="num">3</div><h3>Cook at your pace</h3><p>Each step plays its part of the video, then waits. Tap Next, or say “Hey Cook, next”.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Made for a real kitchen</h2>
+    <div class="feats">
+      <div class="card"><span class="tag">Measure &amp; add</span><h3>Quantities you can read from 1.5 m</h3><p>Only the amounts for this step, big and bold. Ask “how much turmeric?” and hear the answer.</p></div>
+      <div class="card"><span class="tag saffron">Wait</span><h3>Timers that follow you</h3><p>Start the simmer timer and move on. It stays on screen and rings when the pot needs you, even with the phone locked.</p></div>
+      <div class="card"><span class="tag">Watch &amp; do</span><h3>The video, when it matters</h3><p>Technique steps put the video first. “Replay this moment” plays just that part again.</p></div>
+      <div class="card"><span class="tag">Hands-free</span><h3>“Hey Cook”</h3><p>Next, go back, again, pause, start the timer, what’s next. The mic listens only while you turn it on, and every voice command has a button too.</p></div>
+    </div>
+  </section>
+
+  <section class="install" id="install">
+    <h2>Install on Android</h2>
+    <div class="card">
+      <ol>
+        <li>Tap <strong>Download for Android</strong> above, then the <strong>.apk</strong> file under “Assets”.</li>
+        <li>Open the downloaded file. If Android asks, allow your browser to <strong>install unknown apps</strong> (this app isn’t on the Play Store yet).</li>
+        <li>Tap <strong>Install</strong>. Then open YouTube, pick a recipe, tap <strong>Share → Cooking Assist</strong>.</li>
+      </ol>
+    </div>
+  </section>
+
+  <section>
+    <h2>Questions</h2>
+    <details><summary>Is it free?</summary><p>Yes. Free includes cooking mode, voice and timers, unlimited saved recipes, 3 new recipes a day and instant access to any recipe another cook has already made. Cooking Assist Plus (₹99/month) raises the daily limit and syncs recipes across phones.</p></details>
+    <details><summary>Do I need an account?</summary><p>No. The app creates an anonymous guest ID so it can keep the daily limits fair. Signing in is optional and only needed for Plus.</p></details>
+    <details><summary>What happens to my voice?</summary><p>Your phone’s own speech service understands it, on the phone itself when the phone supports that. We never receive your audio. The mic is on only while Hands-free is on.</p></details>
+    <details><summary>Does it work with Hindi recipes?</summary><p>Yes. The recipe is read from the video’s captions in any language and written out in simple English.</p></details>
+    <details><summary>Why isn’t it on the Play Store?</summary><p>It will be. Until then it is installed directly, which is why Android asks you to allow it once.</p></details>
+  </section>
+
+  <footer>Cooking Assist is an independent student project and is not affiliated with YouTube or Google. Videos stay on YouTube and play in YouTube’s own player. · <a href="privacy.html">Privacy policy</a></footer>
+</div>
+</body>
+</html>

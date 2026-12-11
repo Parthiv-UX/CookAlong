@@ -11,7 +11,8 @@
  * showing, so changing step or orientation never reloads the video.
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Linking, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions, type LayoutRectangle } from 'react-native';
+import { Alert, Linking, Platform, Pressable, ScrollView, Share, StyleSheet, View, useWindowDimensions, type LayoutRectangle } from 'react-native';
+import { SITE_URL } from '../config';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import * as Speech from 'expo-speech';
@@ -757,6 +758,14 @@ function Completion({ title, steps, done, minutes, insetTop, insetBottom, onFini
       <View style={{ gap: 10, maxWidth: 560, width: '100%', alignSelf: 'center' }}>
         <Btn testID="finish-cooking" label="Finish Cooking" onPress={onFinish} />
         <Btn testID="return-to-youtube" type="secondary" icon="arrow_back" label="Return to YouTube" onPress={onReturn} />
+        <Btn
+          testID="share-after-cooking"
+          type="tertiary"
+          size="small"
+          icon="share"
+          label="Tell a friend about Cooking Assist"
+          onPress={() => void Share.share({ message: `I just cooked ${title} step by step with Cooking Assist. It turns any YouTube recipe into steps that wait for you. Free: ${SITE_URL}` })}
+        />
       </View>
     </View>
   );

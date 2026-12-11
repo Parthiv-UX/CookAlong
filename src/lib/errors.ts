@@ -15,6 +15,7 @@ export type ErrorCode =
   | 'PAID_ONLY'
   | 'PAID_VIDEO'
   | 'DAILY_LIMIT'
+  | 'VIDEO_LIMIT'
   | 'RECIPE_LIMIT'
   | 'NETWORK'
   | 'CANCELLED'
@@ -197,6 +198,17 @@ export const ERROR_COPY: Record<ErrorCode, ErrorCopy> = {
     actions: ['upgrade', 'try-another'],
     icon: 'clock',
     tone: 'warn',
+  },
+  VIDEO_LIMIT: {
+    title: 'This video has no captions',
+    message: 'Without captions the AI has to watch the whole video, and you have used today’s free video read. Videos with captions still work.',
+    tips: [
+      'Most recipe videos have captions (the CC button in YouTube). Try one of those.',
+      'Your free video read comes back 24 hours after you used it. Plus has 10 a day.',
+    ],
+    actions: ['try-another', 'upgrade', 'open-youtube'],
+    icon: 'message-square',
+    tone: 'info',
   },
   RECIPE_LIMIT: {
     title: 'Your recipe shelf is full',

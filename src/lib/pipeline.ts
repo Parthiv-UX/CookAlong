@@ -26,7 +26,7 @@ const defaultDeps: Deps = { oembed: fetchOEmbed, dataApi: fetchDataApi, gemini: 
 export type PipelineResult = { recipe: Recipe; warnings: string[] };
 
 /** Fall back to a written recipe when the AI is merely unavailable (never when it said "no"). */
-const SOFT_AI_FAILURES = new Set(['DAILY_LIMIT', 'AI_RATE_LIMIT', 'AI_UNAVAILABLE', 'AI_VIDEO_UNREADABLE', 'NETWORK', 'AI_BAD_REPLY']);
+const SOFT_AI_FAILURES = new Set(['DAILY_LIMIT', 'VIDEO_LIMIT', 'AI_RATE_LIMIT', 'AI_UNAVAILABLE', 'AI_VIDEO_UNREADABLE', 'NETWORK', 'AI_BAD_REPLY']);
 
 export async function processVideo(
   input: string,
@@ -88,8 +88,9 @@ export async function processVideo(
   // 4. Read the captions first (a few thousand text tokens). Only when they cannot be read,
   //    the AI watches the whole video (an order of magnitude more tokens).
   let transcript: string | undefined;
-  // Without the video fallback (free plan) captions are the only way in, so they are always tried.
-  if (aiAvailable && (settings.useTranscript === true || !features.videoFallback)) {
+  // Captions are ~30x cheaper than watching, so on the shared key they are ALWAYS tried first. Only someone
+  // with their own key may switch this off (Settings → "Read captions first").
+  if (aiAvailable && (settings.useTranscript !== false || !settings.geminiKey)) {
     onProgress('captions', 'active');
     const lines = await deps.transcript(videoId, signal);
     if (isUsableTranscript(lines)) {

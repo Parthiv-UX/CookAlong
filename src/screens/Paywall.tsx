@@ -5,19 +5,19 @@ import * as Clipboard from 'expo-clipboard';
 import { Banner, Button, Card, Icon, IconButton, Pill, Txt } from '../components/ui';
 import { colors, fonts, radius } from '../theme';
 import { PLUS_PRICE } from '../config';
-import { FREE_RECIPE_LIMIT, type AccountStatus } from '../lib/plan';
+import type { AccountStatus } from '../lib/plan';
 import { fetchMyPayments, fetchPayOptions, submitPayment, type MyPayment } from '../lib/payments';
 import { buildUpiLink, cleanUtr, formatInr, isValidUtr, makeRef, noteFor, submitMessage, yearlySavings, type PayOption, type PayOptions, type PlanCode } from '../lib/upi';
 
 type Row = { label: string; free: string | boolean; plus: string | boolean };
+// Honest comparison: Free is a complete product. Plus buys capacity and convenience.
 const ROWS: Row[] = [
-  { label: 'Recipes kept on your phone', free: `${FREE_RECIPE_LIMIT} at a time`, plus: 'Unlimited' },
-  { label: 'Recipes from videos with captions', free: true, plus: true },
-  { label: 'Videos without captions (the AI watches)', free: false, plus: true },
-  { label: 'Missing-ingredient workarounds', free: false, plus: true },
-  { label: "Read the creator's description and comments", free: false, plus: true },
+  { label: 'Cook along, hands-free voice, timers', free: true, plus: true },
+  { label: 'Recipes kept on your phone', free: 'Unlimited', plus: 'Unlimited' },
+  { label: 'Recipes other cooks already made (instant)', free: 'Unlimited', plus: 'Unlimited' },
+  { label: 'New recipes per day', free: '3', plus: '40' },
+  { label: 'Videos without captions (the AI watches)', free: '1 a day', plus: '10 a day' },
   { label: 'Recipes saved in the cloud, on every phone', free: false, plus: true },
-  { label: 'Smart recipes per day', free: '3', plus: '40' },
 ];
 
 const PLAN_TEXT: Record<PlanCode, { title: string; unit: string }> = {

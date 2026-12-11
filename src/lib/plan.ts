@@ -17,6 +17,7 @@ export type AccountStatus = {
 
 export const DEFAULT_STATUS: AccountStatus = { plan: 'free', used: 0, limit: 3 };
 
+
 /** Read the answer of the `get_my_status` database function defensively. */
 export function parseStatus(raw: unknown): AccountStatus {
   const r = (raw ?? {}) as Record<string, unknown>;
@@ -42,13 +43,20 @@ export type Features = {
   comments: boolean;
 };
 
-/** Someone with their own Gemini key costs us nothing, so the AI extras are open to them. Cloud and the shelf size stay Plus. */
+/**
+ * What each plan unlocks.
+ * Cooking Assist launch rules (see LAUNCH.md):
+ *  - Saved recipes live on the phone and cost nothing, so nobody gets a shelf limit.
+ *  - Everyone may let the AI watch a caption-less video; the server budgets how often (1/day free, 10/day Plus),
+ *    so a free user never hits a "Plus only" wall on their first video.
+ *  - Plus pays for capacity (more recipes a day) and convenience (cloud sync), not for basic function.
+ */
 export function featuresFor(plan: Plan, hasOwnKey: boolean): Features {
   const paid = plan === 'paid';
   return {
     cloudSync: paid,
-    unlimitedRecipes: paid,
-    videoFallback: paid || hasOwnKey,
+    unlimitedRecipes: true,
+    videoFallback: true,
     adapt: paid || hasOwnKey,
     comments: paid || hasOwnKey,
   };

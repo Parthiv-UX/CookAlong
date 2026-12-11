@@ -75,6 +75,10 @@ export async function mapProxyError(res: Response): Promise<AppError> {
       return new AppError('PAID_ONLY', detail);
     case 'DAILY_LIMIT':
       return new AppError('DAILY_LIMIT', detail);
+    case 'VIDEO_LIMIT':
+      return new AppError('VIDEO_LIMIT', detail);
+    case 'NOT_CONFIGURED':
+      return new AppError('AI_UNAVAILABLE', detail);
     case 'BUSY':
       return new AppError('AI_RATE_LIMIT', detail);
     case 'VIDEO_UNREADABLE':

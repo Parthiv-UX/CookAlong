@@ -94,7 +94,8 @@ export type Settings = {
   handsFree: boolean;
 };
 
-export const DEFAULT_MODEL = 'gemini-4-hydrogen';
+/** Largest free daily quota (≈500 requests/day per Google project) and good at structured extraction. */
+export const DEFAULT_MODEL = 'gemini-3.5-flash-lite';
 
 export const DEFAULT_SETTINGS: Settings = {
   geminiKey: '',

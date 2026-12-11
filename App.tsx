@@ -13,7 +13,7 @@ import { AppError, toAppError } from './src/lib/errors';
 import { processVideo, type Stage } from './src/lib/pipeline';
 import { clearRecipes, clearStatus, deleteRecipe, findCached, loadRecipes, loadSettings, loadStatus, saveRecipe, saveSettings, saveStatus } from './src/lib/storage';
 import { extractUrl, fetchOEmbed, parseVideoId } from './src/lib/youtube';
-import { DEFAULT_STATUS, atRecipeLimit, featuresFor, type AccountStatus } from './src/lib/plan';
+import { DEFAULT_STATUS, type AccountStatus } from './src/lib/plan';
 import { setAccessTokenProvider } from './src/lib/ai';
 import { supabase } from './src/lib/supabase';
 import { deleteAccount, exchangeFromUrl, signOut } from './src/lib/auth';
@@ -170,9 +170,6 @@ function Root() {
       const cached = meta.videoId ? await findCached(meta.videoId) : null;
       if (cached) return setRoute({ ...base, phase: 'ready', recipe: cached });
       const plan = statusRef.current.plan;
-      if (!anonymousRef.current && atRecipeLimit(featuresFor(plan, !!settingsRef.current.geminiKey), recipesRef.current)) {
-        return setRoute({ ...base, phase: 'error', error: new AppError('RECIPE_LIMIT') });
-      }
       setRoute({ ...base, phase: 'preparing' });
       try {
         const { recipe } = await processVideo(input, settingsRef.current, (stage: Stage, st) => setStages((p) => ({ ...p, [stage]: st })), {

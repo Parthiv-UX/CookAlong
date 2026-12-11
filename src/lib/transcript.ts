@@ -48,11 +48,16 @@ export async function fetchTranscript(videoId: string, signal?: AbortSignal, fet
   }
 }
 
-/** Prefer a hand-written English track, then auto-generated English, then whatever comes first. */
+/**
+ * Pick the most faithful caption track: hand-written English, then hand-written in any language (the AI
+ * translates), then auto-generated English, then anything. A hand-written Hindi track beats auto "English",
+ * because YouTube's auto-English on a Hindi video is often its speech recogniser guessing in the wrong language.
+ */
 export function pickTrack(tracks: CaptionTrack[] | undefined): CaptionTrack | undefined {
   if (!Array.isArray(tracks) || !tracks.length) return undefined;
   const en = (t: CaptionTrack) => (t.languageCode ?? '').startsWith('en');
-  return tracks.find((t) => en(t) && t.kind !== 'asr') ?? tracks.find(en) ?? tracks[0];
+  const manual = (t: CaptionTrack) => t.kind !== 'asr';
+  return tracks.find((t) => en(t) && manual(t)) ?? tracks.find(manual) ?? tracks.find(en) ?? tracks[0];
 }
 
 const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };

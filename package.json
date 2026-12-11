@@ -35,6 +35,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.3",
     "@types/node": "^26.6.12",
     "@types/react": "~19.3.0",
     "react-native-web-webview": "^1.0.2",
@@ -49,7 +50,10 @@
     "web": "expo start --web",
     "test": "tsx --test tests/*.test.ts",
     "typecheck": "tsc --noEmit",
-    "build:apk": "node scripts/build-apk.mjs"
+    "build:apk": "node scripts/build-apk.mjs",
+    "test:sql": "node supabase/test/sql.test.mjs",
+    "test:server": "deno test --allow-env --import-map=supabase/functions/ai/test/import_map.json supabase/functions/ai/test/ai_test.ts",
+    "smoke": "node scripts/smoke-test.mjs"
   },
   "private": true
 }

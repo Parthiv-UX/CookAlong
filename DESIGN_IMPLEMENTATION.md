@@ -1,5 +1,9 @@
 # Cooking Assist — design implementation notes
 
+> **Update 12 Dec 2026:** the product was then made launchable. Read `LAUNCH.md` (what works, floor/ceiling,
+> money) and `SHIPPING.md` (go-live steps). Some decisions below were changed there: no shelf limit,
+> video fallback for free users, any spoken language accepted, Flash-Lite model chain + shared cache.
+
 This is the record of how Parthiv's Cooking Assist design (Figma file **"Inclusive Design"** and the
 [case study](https://parthiv-ux.github.io/cooking-assist.html)) was built on top of the Cookalong code base.
 

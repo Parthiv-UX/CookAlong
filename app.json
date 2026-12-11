@@ -3,7 +3,7 @@
     "name": "Cooking Assist",
     "slug": "cookalong",
     "scheme": "cookalong",
-    "version": "0.2.1",
+    "version": "0.3.0",
     "orientation": "default",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -15,7 +15,7 @@
     },
     "android": {
       "package": "com.cookalong.app",
-      "versionCode": 5,
+      "versionCode": 6,
       "adaptiveIcon": {
         "backgroundColor": "#245C45",
         "foregroundImage": "./assets/android-icon-foreground.png",

@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Privacy policy — Cooking Assist</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  body{margin:0;background:#FAF9F6;color:#1D211F;font-family:Inter,system-ui,sans-serif;font-size:16px;line-height:26px}
+  main{max-width:720px;margin:0 auto;padding:32px 20px 64px}
+  h1{font-size:32px;line-height:38px;letter-spacing:-.5px}
+  h2{font-size:20px;line-height:26px;margin-top:32px}
+  p,li{color:#3A403C}
+  .box{background:#fff;border:1px solid #E4E1DA;border-radius:16px;padding:16px 20px}
+  table{border-collapse:collapse;width:100%;font-size:15px}
+  td,th{border-top:1px solid #E4E1DA;padding:10px 8px;text-align:left;vertical-align:top}
+  a{color:#245C45}
+</style>
+</head>
+<body>
+<main>
+<p><a href="index.html">← Cooking Assist</a></p>
+<h1>Privacy policy</h1>
+<p><strong>Last updated:</strong> 12 December 2026</p>
+
+<div class="box">
+<p><strong>In short:</strong> no account is needed. We collect as little as possible. Your voice never reaches us. The recipe text you ask for goes to Google's Gemini AI, and on Google's free AI plan Google may use it to improve its products. We don't sell data and there are no ads.</p>
+</div>
+
+<h2>Who we are</h2>
+<p>Cooking Assist is an independent app made by student developers in India. Contact: <strong>[add contact email before launch]</strong>.</p>
+
+<h2>What we handle and why</h2>
+<table>
+<tr><th>What</th><th>Why</th><th>Where it goes</th></tr>
+<tr><td>A random guest ID (created automatically)</td><td>To keep fair daily limits without asking you to sign up</td><td>Our backend (Supabase)</td></tr>
+<tr><td>The YouTube link you share, plus that video's public title, description and captions</td><td>To turn the video into a recipe</td><td>Our backend, then Google's Gemini API</td></tr>
+<tr><td>The finished recipe (no user ID attached)</td><td>So the next person who cooks the same video gets it instantly, without another AI call</td><td>Our backend (shared recipe cache)</td></tr>
+<tr><td>A log of AI requests: guest ID, time, type, which AI model answered</td><td>Daily limits and keeping the app within its free AI quota</td><td>Our backend</td></tr>
+<tr><td>Your saved recipes and settings</td><td>So the app works offline</td><td>Only on your phone (Plus: also in your cloud account)</td></tr>
+<tr><td>Optional: email or Google sign-in</td><td>Only if you choose to sign in, for Plus or syncing</td><td>Our backend (Supabase Auth)</td></tr>
+<tr><td>Optional: UPI transaction ID (UTR), plan and amount</td><td>To confirm a Plus payment you made</td><td>Our backend; checked by hand against our bank statement</td></tr>
+</table>
+
+<h2>Microphone and voice</h2>
+<p>The microphone is used only while you turn <strong>Hands-free</strong> on, or for one command when you tap <strong>Tap to speak</strong>. Speech is turned into text by your phone's own speech service (on the phone itself when the phone supports it; otherwise by your phone's speech provider, usually Google). The app only uses the resulting text to recognise cooking commands such as “next”. We never receive or store audio.</p>
+
+<h2>Google's Gemini AI</h2>
+<p>Recipes are made with the Gemini API on Google's free tier. Google's terms say content sent through the free tier may be used to improve Google products, and may be read by human reviewers. Only public video information is sent (title, description, captions or the public link), never your name, contacts or location. See <a href="https://ai.google.dev/gemini-api/terms">Gemini API Additional Terms</a>.</p>
+
+<h2>YouTube</h2>
+<p>Videos play inside YouTube's official embedded player, so YouTube's own <a href="https://policies.google.com/privacy">privacy policy</a> applies to playback. We read a video's public captions to build the recipe.</p>
+
+<h2>What we don't do</h2>
+<ul>
+<li>No ads, no ad tracking, no selling or sharing data with advertisers.</li>
+<li>No access to contacts, photos, location or other apps.</li>
+<li>No audio recordings.</li>
+</ul>
+
+<h2>How long we keep it</h2>
+<p>The AI request log is used for rolling 24-hour limits and kept for up to 90 days for abuse prevention and statistics. Shared recipes are kept while they're useful. Your account data is kept until you delete it.</p>
+
+<h2>Your choices</h2>
+<ul>
+<li><strong>Delete everything:</strong> Settings → Delete account removes your guest or signed-in account, AI log and cloud recipes. Settings → Delete all saved recipes clears the phone.</li>
+<li><strong>Turn off the mic:</strong> switch Hands-free off at any time.</li>
+<li><strong>Questions or a data request:</strong> write to the contact address above.</li>
+</ul>
+
+<h2>Children</h2>
+<p>Cooking Assist is a general-audience app and is not directed at children under 13.</p>
+
+<h2>Changes</h2>
+<p>If this policy changes, the date above changes, and important changes are shown in the app.</p>
+</main>
+</body>
+</html>

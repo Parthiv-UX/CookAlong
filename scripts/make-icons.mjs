@@ -2,14 +2,16 @@
 import sharp from 'sharp';
 import fs from 'node:fs';
 
-const TOMATO = '#D5472B';
-const CREAM = '#FFF6E6';
+// Cooking Assist app icon: the "skillet" glyph from the Figma icon set (02 · Icons → icon/skillet),
+// white on primary green, as on the activation sheet's app badge. Not a play button: it must not look like YouTube.
+const GREEN = '#245C45';
+const WHITE = '#FFFFFF';
 
-const symbol = (fill, play) => `
-  <g>
-    <rect x="690" y="508" width="250" height="66" rx="33" fill="${fill}" transform="rotate(-16 700 540)"/>
-    <circle cx="470" cy="540" r="252" fill="${fill}"/>
-    <path d="M412 428 L412 652 Q412 668 426 660 L606 552 Q620 540 606 528 L426 420 Q412 412 412 428 Z" fill="${play}"/>
+// icon/skillet on its 24 px grid: circle (9,13) r6 + handle M15 10 L22 5, stroke 2. Scaled ×40 around (580,540).
+const symbol = (stroke) => `
+  <g fill="none" stroke="${stroke}" stroke-linecap="round" stroke-linejoin="round" stroke-width="80">
+    <circle cx="460" cy="580" r="240"/>
+    <path d="M700 460 L980 260"/>
   </g>`;
 
 const place = (scale) => `<g transform="translate(512 512) scale(${scale}) translate(-580 -540)">`;
@@ -21,10 +23,10 @@ const out = async (name, s, size = 1024) => {
   console.log('wrote', name);
 };
 
-await out('icon.png', svg(`${place(0.95)}${symbol(CREAM, TOMATO)}</g>`, TOMATO));
-await out('android-icon-foreground.png', svg(`${place(0.66)}${symbol(CREAM, TOMATO)}</g>`));
-await out('android-icon-background.png', svg('', TOMATO));
-await out('android-icon-monochrome.png', svg(`${place(0.66)}${symbol('#FFFFFF', '#000000')}</g>`.replace('fill="#000000"', 'fill="#000000" opacity="0"')));
-await out('splash-icon.png', svg(`<circle cx="512" cy="512" r="420" fill="${TOMATO}"/>${place(0.78)}${symbol(CREAM, TOMATO)}</g>`));
-await out('favicon.png', svg(`${place(0.95)}${symbol(CREAM, TOMATO)}</g>`, TOMATO), 96);
+await out('icon.png', svg(`${place(0.72)}${symbol(WHITE)}</g>`, GREEN));
+await out('android-icon-foreground.png', svg(`${place(0.62)}${symbol(WHITE)}</g>`));
+await out('android-icon-background.png', svg('', GREEN));
+await out('android-icon-monochrome.png', svg(`${place(0.62)}${symbol('#FFFFFF')}</g>`));
+await out('splash-icon.png', svg(`<rect x="92" y="92" width="840" height="840" rx="230" fill="${GREEN}"/>${place(0.72)}${symbol(WHITE)}</g>`));
+await out('favicon.png', svg(`${place(0.8)}${symbol(WHITE)}</g>`, GREEN), 96);
 fs.mkdirSync('docs', { recursive: true });
