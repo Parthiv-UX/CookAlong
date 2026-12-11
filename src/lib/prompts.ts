@@ -18,8 +18,9 @@ export const RECIPE_SCHEMA = {
           name: { type: 'string', description: 'Ingredient name only, e.g. "unsalted butter".' },
           quantity: { type: 'string', description: 'Amount with unit, e.g. "2 tbsp". Empty if not given.' },
           note: { type: 'string', description: 'e.g. "softened", "finely chopped". Empty if none.' },
+          alternative: { type: 'string', description: 'An alternative the creator themselves names for this ingredient, with amount, e.g. "¾ cup curd". Empty if the creator names none. Never invent one.' },
         },
-        required: ['name', 'quantity', 'note'],
+        required: ['name', 'quantity', 'note', 'alternative'],
       },
     },
     steps: {
@@ -27,7 +28,18 @@ export const RECIPE_SCHEMA = {
       items: {
         type: 'object',
         properties: {
-          text: { type: 'string', description: 'One clear instruction (1-3 sentences) in imperative voice.' },
+          title: { type: 'string', description: 'A 2-5 word imperative title readable from across a kitchen, e.g. "Add the spices", "Brown the onions", "Simmer the curry".' },
+          text: { type: 'string', description: 'One clear instruction (1-2 short sentences) in imperative voice.' },
+          kind: { type: 'string', enum: ['measure', 'watch', 'wait'], description: '"measure" if the step is mainly adding measured ingredients, "wait" if it is mainly waiting for a timed period (simmer, rest, bake), otherwise "watch" (a technique the cook should see: chopping, browning, folding).' },
+          ingredients: {
+            type: 'array',
+            description: 'The ingredients used in THIS step, with the amount used in this step. Names must match the ingredients list exactly.',
+            items: {
+              type: 'object',
+              properties: { name: { type: 'string' }, quantity: { type: 'string', description: 'Amount used in this step. Empty if not given.' } },
+              required: ['name', 'quantity'],
+            },
+          },
           start: { type: 'string', description: 'Where this step starts in the video, "mm:ss" or "h:mm:ss". Empty if unknown.' },
           end: { type: 'string', description: 'Where the cook finishes demonstrating this step, "mm:ss" or "h:mm:ss". Empty if unknown.' },
           timers: {
@@ -43,7 +55,7 @@ export const RECIPE_SCHEMA = {
             },
           },
         },
-        required: ['text', 'start', 'end', 'timers'],
+        required: ['title', 'text', 'kind', 'ingredients', 'start', 'end', 'timers'],
       },
     },
   },
@@ -60,6 +72,9 @@ export function buildExtractionPrompt(ctx: { title?: string; description?: strin
     `- Written sources below (description, creator comment) are the most reliable for exact quantities. Prefer them when they contain the recipe. Use what is said and shown in the video for the steps, anything missing, and the timestamps. Set sourceUsed accordingly.`,
     `- Never invent ingredients, quantities or times. If an amount is not given anywhere, leave quantity empty.`,
     `- Write steps in the order they are cooked, as short imperative instructions. Split long actions so each step is one thing the cook does before pausing. Aim for 4-15 steps.`,
+    `- The cook reads the screen from about 1.5 m away with busy hands: give every step a 2-5 word title and keep "text" to one or two short sentences.`,
+    `- For each step list the ingredients used in that step with the amount for that step (so a cook can ask "how much turmeric?" and get the right number).`,
+    `- Only fill an ingredient's "alternative" when the creator says it (in the video, description or comment). Do not suggest your own.`,
     `- For every step give start and end as clock strings of where in the video that action is shown. Steps must be in increasing time order and must not overlap. Use "" only if you really cannot tell.`,
     `- Add a timer only when the recipe tells the cook to wait or cook for a measurable duration (e.g. "simmer 20 minutes", "rest for an hour", "bake 25 minutes"). Convert to seconds. Ignore tiny moments like "stir for a few seconds".`,
     `- recipeLanguage is the language the recipe is actually spoken or written in. Write all output text in English if you can, but report the real language in recipeLanguage.`,

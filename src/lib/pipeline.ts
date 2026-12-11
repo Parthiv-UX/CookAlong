@@ -75,6 +75,8 @@ export async function processVideo(
     onProgress('comment', 'skipped');
   }
 
+  // Shorts and other vertical videos get the 9:16 "Reel" layouts.
+  const aspect: 'landscape' | 'portrait' = /\/shorts\//i.test(input) || (oembed?.width && oembed?.height && oembed.height > oembed.width) ? 'portrait' : 'landscape';
   const title = data?.title || oembed?.title || '';
   const channel = data?.channel || oembed?.author || undefined;
   const description = data?.description ?? '';
@@ -124,7 +126,7 @@ export async function processVideo(
       });
       const ai = validateAiRecipe(parseModelJson(text));
       assertUsable(ai, videoId);
-      recipe = aiToRecipe(ai, { videoId, url, title, channel, durationSec: data?.durationSec, embedBlocked });
+      recipe = aiToRecipe(ai, { videoId, url, title, channel, durationSec: data?.durationSec, embedBlocked, aspect });
       onProgress('ai', 'done');
     } catch (e) {
       if (e instanceof Error && e.name === 'AbortError') throw e;
@@ -154,6 +156,7 @@ export async function processVideo(
         steps: written.parsed.steps,
         durationSec: data?.durationSec,
         embedBlocked,
+        aspect,
       });
       if (!recipe.hasTiming) warnings.push('This recipe has no video timestamps, so you will start each step yourself.');
     } else if (looksNonEnglish(description)) {

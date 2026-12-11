@@ -14,13 +14,16 @@ type Props = {
   onBack: () => void;
   onClearRecipes: () => Promise<void>;
   account: { label: string };
+  /** Guest session (no login). Sign-in is optional and only lives here. */
+  anonymous: boolean;
+  onSignIn: () => void;
   status: AccountStatus;
   onUpgrade: () => void;
   onSignOut: () => void;
   onDeleteAccount: () => void;
 };
 
-export function SettingsScreen({ settings, onSave, onBack, onClearRecipes, account, status, onUpgrade, onSignOut, onDeleteAccount }: Props) {
+export function SettingsScreen({ settings, onSave, onBack, onClearRecipes, account, anonymous, onSignIn, status, onUpgrade, onSignOut, onDeleteAccount }: Props) {
   const insets = useSafeAreaInsets();
   const [s, setS] = useState<Settings>(settings);
   const [show, setShow] = useState(false);
@@ -56,22 +59,29 @@ export function SettingsScreen({ settings, onSave, onBack, onClearRecipes, accou
         <Card style={{ gap: 12 }}>
           <View style={styles.head}>
             <Icon name="user" size={18} color={colors.tomato} />
-            <Txt variant="h2">Your account</Txt>
+            <Txt variant="h2">Account & plan</Txt>
           </View>
           <Txt variant="body" numberOfLines={1} style={{ fontFamily: fonts.bold }}>{account.label}</Txt>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            {status.plan === 'paid' ? <Pill label="Cookalong Plus" tone="basil" icon="star" /> : <Pill label="Free plan" />}
+            {status.plan === 'paid' ? <Pill label="Cooking Assist Plus" tone="basil" icon="star" /> : <Pill label="Free plan" />}
             <Txt variant="caption">{smartLeft(status)} of {status.limit} smart recipes left today</Txt>
           </View>
           {status.plan === 'paid' ? (
             <Txt variant="caption">Your recipes are saved in the cloud and appear on every phone you sign in on.</Txt>
           ) : (
-            <Button label="See Cookalong Plus" icon="star" small onPress={onUpgrade} testID="open-paywall" />
+            <Button label="See Cooking Assist Plus" icon="star" small onPress={onUpgrade} testID="open-paywall" />
           )}
+          {anonymous ? (
+            <>
+              <Txt variant="caption">Cooking Assist works without an account. Sign in only if you want Plus or your recipes on several phones.</Txt>
+              <Button label="Sign in (optional)" icon="log-in" variant="secondary" small onPress={onSignIn} testID="sign-in" />
+            </>
+          ) : (
           <View style={{ flexDirection: 'row', gap: 10 }}>
             <Button label="Sign out" icon="log-out" variant="secondary" small style={{ flex: 1 }} onPress={onSignOut} testID="sign-out" />
             <Button label="Delete account" icon="trash-2" variant="danger" small style={{ flex: 1 }} onPress={() => Alert.alert('Delete your account?', 'This permanently deletes your account and any recipes saved in the cloud. Recipes on this phone stay until you delete them. This cannot be undone.', [{ text: 'Keep my account', style: 'cancel' }, { text: 'Delete', style: 'destructive', onPress: onDeleteAccount }])} />
           </View>
+          )}
         </Card>
 
         <Card style={{ gap: 12 }}>
@@ -79,7 +89,7 @@ export function SettingsScreen({ settings, onSave, onBack, onClearRecipes, accou
             <Icon name="cpu" size={18} color={colors.tomato} />
             <Txt variant="h2">Your own Gemini key (optional)</Txt>
           </View>
-          <Txt variant="bodySoft">Cookalong already includes the AI. If you add your own free Gemini key, recipes use your key instead: no daily limit, and the Plus smart extras (workarounds, watching videos without captions) are open to you.</Txt>
+          <Txt variant="bodySoft">Cooking Assist already includes the AI. If you add your own free Gemini key, recipes use your key instead: no daily limit, and the Plus smart extras (workarounds, watching videos without captions) are open to you.</Txt>
           <View style={{ gap: 6 }}>
             <Txt variant="label">1. Get a key</Txt>
             <Button label="Open Google AI Studio" icon="external-link" variant="secondary" small onPress={() => void Linking.openURL('https://aistudio.google.com/apikey')} />
@@ -137,7 +147,7 @@ export function SettingsScreen({ settings, onSave, onBack, onClearRecipes, accou
         </Card>
 
         <Banner tone="basil" icon="lock" title="What is sent where">
-          Keys you add are stored in the phone's secure storage. When you add a video, its public captions (or its link) are sent through Cookalong's server to Google's Gemini AI. On Google's free AI plan, Google may use that text to improve its products, so never add anything personal to a recipe.
+          Keys you add are stored in the phone's secure storage. When you add a video, its public captions (or its link) are sent through Cooking Assist's server to Google's Gemini AI. On Google's free AI plan, Google may use that text to improve its products, so never add anything personal to a recipe.
         </Banner>
 
         <Button label="Delete all saved recipes" icon="trash-2" variant="danger" small onPress={onClearRecipes} />
@@ -152,7 +162,7 @@ export function SettingsScreen({ settings, onSave, onBack, onClearRecipes, accou
 
 const styles = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  field: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.bg, borderRadius: radius.md, borderWidth: 1.5, borderColor: colors.line, paddingHorizontal: 12, minHeight: 48 },
+  field: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.bg, borderRadius: radius.card, borderWidth: 1.5, borderColor: colors.line, paddingHorizontal: 12, minHeight: 48 },
   input: { flex: 1, fontFamily: fonts.body, fontSize: 15, color: colors.ink, paddingVertical: 10, outlineStyle: 'none' } as never,
   bottom: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 20, paddingTop: 12, backgroundColor: colors.bg, borderTopWidth: 1, borderTopColor: colors.line },
 });

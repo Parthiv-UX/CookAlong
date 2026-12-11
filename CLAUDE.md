@@ -1,8 +1,21 @@
-# Cookalong — project guide for Claude
+# Cooking Assist (repo: Cookalong) — project guide for Claude
 
 Cookalong is an open-source Android app (Expo / React Native, TypeScript). You paste or **share** a YouTube cooking video; the app extracts the recipe and then walks you through it: the video plays one step at a time, pauses when it is your turn to cook, offers timers for waiting steps, and has an ingredient checklist with smart substitutions.
 
 The owner is a **product designer, not a developer**. Explain things in plain language, keep commits small, and never ask them to run commands unless unavoidable. They judge the result by using the app on a phone.
+
+## Design source of truth (read first)
+
+The product design is Parthiv's **Cooking Assist** (Figma file "Inclusive Design": pages *Design System* and *Cooking Assist v2*;
+case study: https://parthiv-ux.github.io/cooking-assist.html). Where this guide or older code disagrees with the design, **the design wins**.
+See `DESIGN_IMPLEMENTATION.md` for how each Figma section maps to code.
+
+- Never a destination: share target → half-height sheet → Cooking Mode → "Done." → back to the source. No feed, no login, no chatbot.
+- Tokens live in `src/theme.ts` (copied from Figma variables); components in `src/components/ds.tsx` mirror Figma component sets.
+- Every step has a kind (measure / watch / wait) that picks its layout; quantities 20 px bold; controls 64 px; targets ≥ 44 px.
+- Never colour alone: every state is icon + word. Voice ≈ touch: every voice command has a button. Mic state always visible.
+- Name the source: "From recipe" vs "Cooking suggestion — not from the original recipe".
+- Voice acts only after "Hey Cook"; 8 s follow-up window; pure logic in `src/lib/voice/` (tested).
 
 ## Principles
 
@@ -14,7 +27,7 @@ The owner is a **product designer, not a developer**. Explain things in plain la
    - The official **YouTube IFrame player** for playback.
 3. **Honest errors.** Every failure maps to a specific `ErrorCode` in `src/lib/errors.ts` with plain-English text. Language problems must say "language". Never show a generic "something went wrong" when we know the cause.
 4. **Suggestions, not guarantees.** Substitutions and adjusted times are labelled as suggestions; modified steps are visibly marked, and the video is not auto-played for them.
-5. **Keep it simple.** No new dependency unless it clearly earns its place. Light, warm, food-first design (see `src/theme.ts`). Do not copy another app's look.
+5. **Keep it simple.** No new dependency unless it clearly earns its place. Follow the Cooking Assist design system (`src/theme.ts`, Figma). Do not copy another app's look.
 
 ## Stack
 
@@ -43,7 +56,12 @@ src/lib/cook.ts         pure cooking-flow logic (auto-pause, timer maths)
 src/lib/timers.ts       timer hook + notifications
 src/lib/storage.ts      persistence
 src/components/         shared UI (YtPlayer = YouTube player)
-src/screens/            Home, Processing, ErrorScreen, Checklist, Cook, Settings
+src/lib/steps.ts        step title / kind / per-step quantities (with fallbacks)
+src/lib/voice/          commands (Hey Cook parser), machine (voice bar states), answers, useVoice (recogniser + TTS)
+src/components/ds.tsx   Cooking Assist component library (Button, CookingControls, Chip, IngredientList, ...)
+src/components/         icons (Figma SVGs), VoiceBar, overlays, TimerCard, video strip, StepOverview, YtPlayer
+src/screens/            Home (launcher explainer), Activation (share sheet), Cook (Cooking Mode + Completion),
+                        Settings, Auth, Paywall (account/payment screens are reachable only from Settings)
 tests/                  node:test unit tests (run with `npm test`)
 scripts/                icon generation, helpers
 ```

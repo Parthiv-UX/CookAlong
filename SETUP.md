@@ -29,7 +29,23 @@ cookalong://auth-callback
 cookalong://**
 ```
 
-## 3. Choose the sign-in methods  (Authentication -> Sign In / Providers)
+## 3. Turn on guest sessions  (required since the Cooking Assist redesign)
+
+Cooking Assist has **no login** in the cooking flow. When someone opens the app it silently starts an
+*anonymous* Supabase session, so the shared AI and its daily fair-use limit still work per person.
+
+- Authentication -> Sign In / Providers -> **Allow anonymous sign-ins: ON**.
+- Nothing else changes: anonymous users are real rows in `auth.users`, so the `on_auth_user_created` trigger gives them a
+  free profile and `consume_ai_quota` limits them like any free user.
+- Abuse note: anyone can create new guest sessions, so the per-user limit alone can be bypassed. `GLOBAL_DAILY_CAP`
+  (section 1) still protects the Gemini quota. Before a public launch, add a CAPTCHA (Authentication -> Attack Protection,
+  Cloudflare Turnstile is free) and pass the token to `signInAnonymously` in `App.tsx`.
+- If this toggle is off, the app still opens and cooks saved recipes; new videos fail with "Please sign in again" until
+  someone signs in from Settings.
+
+## 3b. Choose the optional sign-in methods  (Authentication -> Sign In / Providers)
+
+Signing in is optional and only reachable from Settings (for Plus and syncing recipes across phones).
 
 - **Email + password:** on by default. Two things to know:
   - Supabase's built-in email sender is tightly rate-limited and is meant for testing. For real users, set up a custom SMTP

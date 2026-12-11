@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { AppError } from './errors';
-import type { Recipe, Step, Ingredient, RecipeSource } from '../types';
+import type { Recipe, Step, Ingredient, RecipeSource, StepKind } from '../types';
+import { matchIngredient } from './steps';
 
 /** "1:05" → 65, "1:02:03" → 3723, "75" → 75. Returns undefined for anything unusable. */
 export function parseClock(s: unknown): number | undefined {
@@ -32,12 +33,15 @@ const AiRecipe = z.object({
   servings: z.string().optional().default(''),
   sourceUsed: z.enum(['description', 'creator_comment', 'video', 'mixed']).catch('video'),
   ingredients: z
-    .array(z.object({ name: z.string(), quantity: z.string().optional().default(''), note: z.string().optional().default('') }))
+    .array(z.object({ name: z.string(), quantity: z.string().optional().default(''), note: z.string().optional().default(''), alternative: z.string().optional().default('') }))
     .default([]),
   steps: z
     .array(
       z.object({
+        title: z.string().optional().default(''),
         text: z.string(),
+        kind: z.enum(['measure', 'watch', 'wait']).optional().catch(undefined),
+        ingredients: z.array(z.object({ name: z.string(), quantity: z.string().optional().default('') })).optional().default([]),
         start: z.union([z.string(), z.number()]).optional(),
         end: z.union([z.string(), z.number()]).optional(),
         timers: z.array(z.object({ label: z.string(), seconds: z.number() })).optional().default([]),
@@ -88,17 +92,43 @@ export function buildRecipe(args: {
   servings?: string;
   source: RecipeSource;
   confidence: Recipe['confidence'];
-  ingredients: { name: string; quantity?: string; note?: string }[];
-  steps: { text: string; startSec?: number; endSec?: number; timers?: { label: string; seconds: number }[] }[];
+  ingredients: { name: string; quantity?: string; note?: string; alternative?: string }[];
+  steps: {
+    text: string;
+    title?: string;
+    kind?: StepKind;
+    ingredients?: { name: string; quantity?: string }[];
+    startSec?: number;
+    endSec?: number;
+    timers?: { label: string; seconds: number }[];
+  }[];
   durationSec?: number;
   embedBlocked?: boolean;
+  aspect?: Recipe['aspect'];
 }): Recipe {
   const ingredients: Ingredient[] = args.ingredients
     .filter((i) => i.name.trim())
-    .map((i, idx) => ({ id: `i${idx + 1}`, name: i.name.trim(), quantity: i.quantity?.trim() || undefined, note: i.note?.trim() || undefined }));
+    .map((i, idx) => ({
+      id: `i${idx + 1}`,
+      name: i.name.trim(),
+      quantity: i.quantity?.trim() || undefined,
+      note: i.note?.trim() || undefined,
+      alt: i.alternative?.trim() || undefined,
+    }));
 
   const steps: Step[] = cleanTimings(args.steps, args.durationSec).map((s, idx) => ({
     id: `s${idx + 1}`,
+    title: s.title?.trim() || undefined,
+    kind: s.kind,
+    uses: s.ingredients?.length
+      ? s.ingredients
+          .map((u) => {
+            const ing = matchIngredient(u.name, ingredients);
+            return ing ? { ingredientId: ing.id, quantity: u.quantity?.trim() || undefined } : null;
+          })
+          .filter((u): u is NonNullable<typeof u> => !!u)
+          .filter((u, i, all) => all.findIndex((o) => o.ingredientId === u.ingredientId) === i)
+      : undefined,
     text: s.text.trim(),
     startSec: s.startSec,
     endSec: s.endSec,
@@ -121,6 +151,7 @@ export function buildRecipe(args: {
     steps,
     hasTiming: steps.length > 0 && timed >= Math.ceil(steps.length * 0.7),
     embedBlocked: args.embedBlocked,
+    aspect: args.aspect,
     createdAt: Date.now(),
   };
 }
@@ -152,10 +183,13 @@ export function fillEnds<T extends { startSec?: number; endSec?: number }>(steps
   });
 }
 
-export function aiToRecipe(ai: AiRecipeRaw, ctx: { videoId: string; url: string; title?: string; channel?: string; durationSec?: number; embedBlocked?: boolean }): Recipe {
+export function aiToRecipe(ai: AiRecipeRaw, ctx: { videoId: string; url: string; title?: string; channel?: string; durationSec?: number; embedBlocked?: boolean; aspect?: Recipe['aspect'] }): Recipe {
   const steps = fillEnds(
     ai.steps.map((s) => ({
       text: s.text,
+      title: s.title,
+      kind: s.kind,
+      ingredients: s.ingredients,
       startSec: parseClock(s.start),
       endSec: parseClock(s.end),
       timers: s.timers,
@@ -173,5 +207,6 @@ export function aiToRecipe(ai: AiRecipeRaw, ctx: { videoId: string; url: string;
     steps,
     durationSec: ctx.durationSec,
     embedBlocked: ctx.embedBlocked,
+    aspect: ctx.aspect,
   });
 }

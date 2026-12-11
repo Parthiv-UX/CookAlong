@@ -1,18 +1,22 @@
+/**
+ * What the cook sees when they open the app from the launcher.
+ *
+ * The design says Cooking Assist is "never a destination": it lives in YouTube's Share menu. So this
+ * page is deliberately not a feed or a library. It explains the share flow, offers a paste-a-link
+ * fallback, and keeps recently cooked recipes as a small secondary list (they work offline).
+ */
 import React, { useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Clipboard from 'expo-clipboard';
-import { Button, Card, Icon, IconButton, Pill, Txt } from '../components/ui';
-import { colors, fonts, radius } from '../theme';
-import { thumbUrl } from '../lib/youtube';
-import { FREE_RECIPE_LIMIT, savedCount, type AccountStatus } from '../lib/plan';
+import { Btn, T } from '../components/ds';
+import { Icon } from '../components/icons';
+import { color, font, radius } from '../theme';
+import { thumbnailUrl } from '../lib/youtube';
 import type { Recipe } from '../types';
 
 type Props = {
   recipes: Recipe[];
-  status: AccountStatus;
-  initialText?: string;
-  onUpgrade: () => void;
   onSubmit: (text: string) => void;
   onOpenRecipe: (r: Recipe) => void;
   onDeleteRecipe: (id: string) => void;
@@ -20,123 +24,116 @@ type Props = {
   onSample: () => void;
 };
 
-export function HomeScreen({ recipes, status, onUpgrade, initialText = '', onSubmit, onOpenRecipe, onDeleteRecipe, onSettings, onSample }: Props) {
+export function HomeScreen({ recipes, onSubmit, onOpenRecipe, onDeleteRecipe, onSettings, onSample }: Props) {
   const insets = useSafeAreaInsets();
-  const [text, setText] = useState(initialText);
+  const [text, setText] = useState('');
   const canGo = text.trim().length > 3;
-  const isPlus = status.plan === 'paid';
-  const saved = savedCount(recipes);
+  const recent = recipes.filter((r) => r.source !== 'sample').slice(0, 5);
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={{ paddingTop: insets.top + 12, paddingBottom: insets.bottom + 32, paddingHorizontal: 20, gap: 18 }} keyboardShouldPersistTaps="handled">
-      <View style={styles.topRow}>
-        <View style={styles.brand}>
-          <View style={styles.logo}>
-            <Icon name="play" size={14} color={colors.white} />
+    <ScrollView
+      style={{ flex: 1, backgroundColor: color.background }}
+      contentContainerStyle={{ paddingTop: insets.top + 8, paddingBottom: insets.bottom + 32, paddingHorizontal: 20, gap: 24, maxWidth: 640, width: '100%', alignSelf: 'center' }}
+      keyboardShouldPersistTaps="handled"
+    >
+      <View style={s.top}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <View style={s.appIcon}>
+            <Icon name="skillet" size={16} color="#FFFFFF" />
           </View>
-          <Txt variant="h2" style={{ fontFamily: fonts.displayBold }}>Cookalong</Txt>
-          {isPlus ? <Pill label="Plus" tone="basil" icon="star" /> : null}
+          <T v="label" style={{ fontSize: 15 }}>Cooking Assist</T>
         </View>
-        <IconButton name="settings" label="Settings" onPress={onSettings} testID="open-settings" />
+        <Pressable testID="open-settings" accessibilityRole="button" accessibilityLabel="Settings" onPress={onSettings} style={s.settings}>
+          <Icon name="dots" size={22} />
+        </Pressable>
       </View>
 
-      <View style={{ gap: 8, marginTop: 4 }}>
-        <Txt variant="hero">Paste a cooking video.{'\n'}Cook it step by step.</Txt>
-        <Txt variant="bodySoft">The video pauses when it is your turn, and starts again when you are ready.</Txt>
+      <View style={{ gap: 8 }}>
+        <T v="display" accessibilityRole="header">Cook along with any recipe video.</T>
+        <T v="body" style={{ color: color.textSecondary }}>Cooking Assist turns the video into steps that wait for you, with quantities you can read from across the kitchen and your voice for when your hands are messy.</T>
       </View>
 
-      <Card style={{ gap: 12 }}>
-        <View style={styles.inputWrap}>
-          <Icon name="link-2" size={18} color={colors.inkFaint} />
+      <View style={s.howTo} accessibilityLabel="How to start: in YouTube, tap Share, then Cooking Assist.">
+        <T v="label" style={{ color: color.textSecondary }}>Start from YouTube</T>
+        <Step n={1} icon="play" text="Open a recipe video in YouTube" />
+        <Step n={2} icon="share" text="Tap Share" />
+        <Step n={3} icon="skillet" text="Choose Cooking Assist" />
+      </View>
+
+      <View style={{ gap: 10 }}>
+        <T v="label" style={{ color: color.textSecondary }}>Or paste a link</T>
+        <View style={s.input}>
           <TextInput
             testID="link-input"
             value={text}
             onChangeText={setText}
-            placeholder="Paste a YouTube link"
-            placeholderTextColor={colors.inkFaint}
+            placeholder="youtube.com/watch?v=…"
+            placeholderTextColor="#8A8F8B"
             autoCapitalize="none"
             autoCorrect={false}
             keyboardType="url"
             returnKeyType="go"
+            accessibilityLabel="YouTube link"
             onSubmitEditing={() => canGo && onSubmit(text)}
-            style={styles.input}
+            style={s.inputText}
           />
           {text ? (
-            <Pressable accessibilityLabel="Clear" onPress={() => setText('')} hitSlop={10}>
-              <Icon name="x" size={18} color={colors.inkFaint} />
+            <Pressable accessibilityRole="button" accessibilityLabel="Clear" onPress={() => setText('')} hitSlop={10} style={{ padding: 6 }}>
+              <Icon name="close" size={18} color={color.textSecondary} />
             </Pressable>
           ) : null}
         </View>
-        <View style={{ flexDirection: 'row', gap: 10 }}>
-          <Button label="Paste" icon="clipboard" variant="secondary" style={{ flex: 0.8 }} onPress={async () => setText((await Clipboard.getStringAsync()) || text)} />
-          <Button testID="get-recipe" label="Get the recipe" icon="arrow-right" style={{ flex: 1.6 }} disabled={!canGo} onPress={() => onSubmit(text)} />
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          <Btn type="secondary" label="Paste" onPress={async () => setText((await Clipboard.getStringAsync()) || text)} style={{ flex: 1 }} />
+          <Btn testID="get-recipe" label="Cook this" iconAfter="chev" disabled={!canGo} onPress={() => onSubmit(text)} style={{ flex: 1.6 }} />
         </View>
-        <Txt variant="caption">Tip: in YouTube tap Share, then choose Cookalong.</Txt>
-      </Card>
-
-      {isPlus ? (
-        <View style={styles.planRow}>
-          <Icon name="cloud" size={16} color={colors.basil} />
-          <Txt variant="caption" style={{ color: colors.basil, fontFamily: fonts.bold }}>Plus: your recipes are saved in the cloud</Txt>
-        </View>
-      ) : (
-        <Pressable onPress={onUpgrade} accessibilityRole="button" accessibilityLabel="See Cookalong Plus" style={styles.shelf}>
-          <View style={{ flex: 1, gap: 6 }}>
-            <Txt variant="label">Free plan · {Math.min(saved, FREE_RECIPE_LIMIT)} of {FREE_RECIPE_LIMIT} recipes on this phone</Txt>
-            <View style={styles.meter}>
-              <View style={[styles.meterFill, { width: `${Math.min(100, (saved / FREE_RECIPE_LIMIT) * 100)}%`, backgroundColor: saved >= FREE_RECIPE_LIMIT ? colors.tomato : colors.basil }]} />
-            </View>
-          </View>
-          <View style={styles.upgradeChip}>
-            <Icon name="star" size={13} color={colors.white} />
-            <Txt variant="caption" style={{ color: colors.white, fontFamily: fonts.bold }}>Plus</Txt>
-          </View>
-        </Pressable>
-      )}
-
-      <View style={{ gap: 10 }}>
-        <View style={styles.sectionHead}>
-          <Txt variant="label">Your recipes</Txt>
-          <Button label="Try a sample" variant="ghost" small icon="zap" onPress={onSample} testID="try-sample" />
-        </View>
-        {recipes.length === 0 ? (
-          <Card style={{ alignItems: 'center', gap: 6, paddingVertical: 28 }}>
-            <Icon name="book-open" size={26} color={colors.inkFaint} />
-            <Txt variant="bodySoft" style={{ textAlign: 'center' }}>Recipes you open are saved here so you can cook them again without internet.</Txt>
-          </Card>
-        ) : (
-          recipes.map((r) => (
-            <Pressable key={r.id} onPress={() => onOpenRecipe(r)} accessibilityRole="button" accessibilityLabel={`Open ${r.title}`} style={({ pressed }) => [styles.recipeRow, pressed && { opacity: 0.85 }]}>
-              <Image source={{ uri: thumbUrl(r.videoId) }} style={styles.thumb} />
-              <View style={{ flex: 1, gap: 4 }}>
-                <Txt variant="body" numberOfLines={2} style={{ fontFamily: fonts.bold }}>{r.title}</Txt>
-                <Txt variant="caption" numberOfLines={1}>{r.channel ?? 'YouTube'}</Txt>
-                <View style={{ flexDirection: 'row', gap: 6 }}>
-                  <Pill label={`${r.steps.length} steps`} />
-                  {r.hasTiming ? <Pill label="Synced video" tone="basil" icon="play-circle" /> : <Pill label="Manual steps" tone="saffron" />}
-                </View>
-              </View>
-              <IconButton name="trash-2" label={`Delete ${r.title}`} color={colors.inkFaint} size={18} onPress={() => onDeleteRecipe(r.id)} />
-            </Pressable>
-          ))
-        )}
+        <Btn testID="try-sample" type="tertiary" size="small" icon="play" label="Try a demo recipe" onPress={onSample} />
       </View>
+
+      {recent.length ? (
+        <View style={{ gap: 8 }}>
+          <T v="label" style={{ color: color.textSecondary }}>Cooked recently · works offline</T>
+          {recent.map((r) => (
+            <View key={r.id} style={s.recent}>
+              <Pressable accessibilityRole="button" accessibilityLabel={`Cook ${r.title} again`} onPress={() => onOpenRecipe(r)} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+                <Image source={{ uri: thumbnailUrl(r.videoId) }} style={s.thumb} />
+                <View style={{ flex: 1 }}>
+                  <T v="label" numberOfLines={2} style={{ fontSize: 15, lineHeight: 20 }}>{r.title}</T>
+                  <T v="caption">{r.steps.length} steps{r.channel ? ` · ${r.channel}` : ''}</T>
+                </View>
+              </Pressable>
+              <Pressable accessibilityRole="button" accessibilityLabel={`Remove ${r.title}`} onPress={() => onDeleteRecipe(r.id)} hitSlop={6} style={s.remove}>
+                <Icon name="close" size={18} color={color.textSecondary} />
+              </Pressable>
+            </View>
+          ))}
+        </View>
+      ) : null}
     </ScrollView>
   );
 }
 
-const styles = StyleSheet.create({
-  topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  brand: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  logo: { width: 28, height: 28, borderRadius: 9, backgroundColor: colors.tomato, alignItems: 'center', justifyContent: 'center' },
-  inputWrap: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.bg, borderRadius: radius.md, paddingHorizontal: 14, minHeight: 52, borderWidth: 1.5, borderColor: colors.line },
-  input: { flex: 1, fontFamily: fonts.body, fontSize: 16, color: colors.ink, paddingVertical: 12, outlineStyle: 'none' } as never,
-  sectionHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  recipeRow: { flexDirection: 'row', gap: 12, alignItems: 'center', backgroundColor: colors.card, borderRadius: radius.lg, padding: 10, borderWidth: 1, borderColor: colors.line },
-  thumb: { width: 96, height: 72, borderRadius: radius.sm, backgroundColor: colors.line },
-  planRow: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: colors.basilTint, borderRadius: radius.md, paddingHorizontal: 12, paddingVertical: 10 },
-  shelf: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: colors.card, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.line, padding: 14 },
-  meter: { height: 8, borderRadius: 4, backgroundColor: colors.line, overflow: 'hidden' },
-  meterFill: { height: 8, borderRadius: 4 },
-  upgradeChip: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: colors.tomato, borderRadius: radius.pill, paddingHorizontal: 12, paddingVertical: 8 },
+function Step({ n, icon, text }: { n: number; icon: 'play' | 'share' | 'skillet'; text: string }) {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 40 }}>
+      <View style={s.num}>
+        <T v="label" style={{ color: color.primaryInk }}>{n}</T>
+      </View>
+      <Icon name={icon} size={20} color={color.textSecondary} />
+      <T v="bodyMedium" style={{ flex: 1 }}>{text}</T>
+    </View>
+  );
+}
+
+const s = StyleSheet.create({
+  top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', height: 48 },
+  appIcon: { width: 28, height: 28, borderRadius: 8, backgroundColor: color.primary, alignItems: 'center', justifyContent: 'center' },
+  settings: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center', borderRadius: 24 },
+  howTo: { backgroundColor: color.surface, borderRadius: radius.card, borderWidth: 1, borderColor: color.divider, padding: 16, gap: 4 },
+  num: { width: 26, height: 26, borderRadius: 13, backgroundColor: color.primaryContainer, alignItems: 'center', justifyContent: 'center' },
+  input: { flexDirection: 'row', alignItems: 'center', backgroundColor: color.surface, borderRadius: radius.button, borderWidth: 1.5, borderColor: color.outline, paddingHorizontal: 14, minHeight: 52 },
+  inputText: { flex: 1, fontFamily: font.regular, fontSize: 16, color: color.text, paddingVertical: 12 },
+  recent: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: color.surface, borderRadius: radius.button, borderWidth: 1, borderColor: color.divider, padding: 8 },
+  thumb: { width: 72, height: 44, borderRadius: radius.thumb, backgroundColor: color.videoBg },
+  remove: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
 });

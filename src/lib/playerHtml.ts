@@ -35,7 +35,9 @@ window.cb = {
   seek: function (t) { graceUntil = Date.now() + 1500; player.seekTo(t, true); },
   play: function () { player.playVideo(); },
   pause: function () { player.pauseVideo(); },
-  clearStop: function () { stopAt = null; }
+  clearStop: function () { stopAt = null; },
+  // Ducking: lowered while the mic listens or an answer is spoken ("Recipe audio lowered").
+  setVolume: function (v) { player.setVolume(v); }
 };
 
 function tick() {
@@ -47,14 +49,14 @@ function tick() {
       stopAt = null;
       post({ t: 'stopped', time: t });
     }
-    post({ t: 'time', time: t, s: s });
+    post({ t: 'time', time: t, s: s, d: player.getDuration() });
   } catch (e) { /* player not ready yet */ }
 }
 
 function onYouTubeIframeAPIReady() {
   player = new YT.Player('player', {
     width: '100%', height: '100%', videoId: '${videoId}',
-    playerVars: { controls: ${controls ? 1 : 0}, rel: 0, playsinline: 1, modestbranding: 1, fs: 1, iv_load_policy: 3 },
+    playerVars: { controls: ${controls ? 1 : 0}, rel: 0, cc_load_policy: 0, playsinline: 1, modestbranding: 1, fs: 1, iv_load_policy: 3 },
     events: {
       onReady: function () { post({ t: 'ready' }); setInterval(tick, 200); },
       onStateChange: function (e) { post({ t: 'state', s: e.data }); },

@@ -1,7 +1,7 @@
 import React from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import { Feather } from '@expo/vector-icons';
-import { colors, fonts, radius, shadow, type as t } from '../theme';
+import { color, colors, fonts, radius, shadow, type as t } from '../theme';
 
 type IconName = React.ComponentProps<typeof Feather>['name'];
 
@@ -47,12 +47,13 @@ export function Button({ label, onPress, variant = 'primary', icon, disabled, lo
   );
 }
 
+// Mapped onto the Cooking Assist button types (Figma "Button": Primary / Secondary / Tertiary / Dark).
 const variantStyles = {
-  primary: { box: { backgroundColor: colors.tomato } as ViewStyle, text: colors.white },
-  basil: { box: { backgroundColor: colors.basil } as ViewStyle, text: colors.white },
-  secondary: { box: { backgroundColor: colors.card, borderWidth: 1.5, borderColor: colors.line } as ViewStyle, text: colors.ink },
-  ghost: { box: { backgroundColor: 'transparent' } as ViewStyle, text: colors.tomato },
-  danger: { box: { backgroundColor: colors.tomatoTint } as ViewStyle, text: colors.tomatoDark },
+  primary: { box: { backgroundColor: color.primary } as ViewStyle, text: color.onPrimary },
+  basil: { box: { backgroundColor: color.primary } as ViewStyle, text: color.onPrimary },
+  secondary: { box: { backgroundColor: color.surface, borderWidth: 1.5, borderColor: color.outline } as ViewStyle, text: color.text },
+  ghost: { box: { backgroundColor: 'transparent' } as ViewStyle, text: color.primary },
+  danger: { box: { backgroundColor: color.surface, borderWidth: 1.5, borderColor: color.error } as ViewStyle, text: color.error },
 };
 
 export function IconButton({ name, onPress, label, color = colors.ink, size = 22, testID }: { name: string; onPress?: () => void; label: string; color?: string; size?: number; testID?: string }) {
@@ -96,13 +97,13 @@ export function Banner({ tone, icon, title, children }: { tone: 'saffron' | 'bas
 }
 
 const styles = StyleSheet.create({
-  btn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 52, paddingHorizontal: 20, borderRadius: radius.md },
-  btnSmall: { minHeight: 40, paddingHorizontal: 14, borderRadius: radius.sm },
-  btnText: { fontFamily: fonts.bold, fontSize: 16 },
+  btn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 56, paddingHorizontal: 20, borderRadius: radius.card },
+  btnSmall: { minHeight: 44, paddingHorizontal: 14, borderRadius: radius.button },
+  btnText: { fontFamily: fonts.bold, fontSize: 17 },
   iconBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 22 },
-  card: { backgroundColor: colors.card, borderRadius: radius.lg, padding: 16, borderWidth: 1, borderColor: colors.line, ...shadow },
+  card: { backgroundColor: colors.card, borderRadius: radius.card, padding: 16, borderWidth: 1, borderColor: colors.line },
   pill: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 10, paddingVertical: 5, borderRadius: radius.pill, alignSelf: 'flex-start' },
   pillText: { fontFamily: fonts.bold, fontSize: 12 },
-  banner: { flexDirection: 'row', gap: 10, padding: 12, borderRadius: radius.md, alignItems: 'flex-start' },
+  banner: { flexDirection: 'row', gap: 10, padding: 12, borderRadius: radius.card, alignItems: 'flex-start' },
   bannerTitle: { fontFamily: fonts.bold, fontSize: 14, marginBottom: 2 },
 });

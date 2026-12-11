@@ -106,7 +106,7 @@ export function PaywallScreen({ status, onClose, onRefresh }: { status: AccountS
             <View style={styles.star}>
               <Icon name="star" size={28} color={colors.white} />
             </View>
-            <Txt variant="hero" style={{ textAlign: 'center' }}>Cookalong Plus</Txt>
+            <Txt variant="hero" style={{ textAlign: 'center' }}>Cooking Assist Plus</Txt>
             <Txt variant="bodySoft" style={{ textAlign: 'center' }}>Every recipe, any video, on all your phones.</Txt>
             {isPlus ? <Pill label={status.expiresAt ? `Plus until ${dateText(status.expiresAt)}` : 'You are on Plus'} tone="basil" icon="check-circle" /> : null}
           </View>
@@ -229,9 +229,9 @@ const styles = StyleSheet.create({
   star: { width: 60, height: 60, borderRadius: 20, backgroundColor: colors.saffron, alignItems: 'center', justifyContent: 'center' },
   row: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 12, gap: 8 },
   col: { width: 74, alignItems: 'center', textAlign: 'center' },
-  price: { flexGrow: 1, flexBasis: '45%', minWidth: 150, backgroundColor: colors.card, borderRadius: radius.lg, borderWidth: 2, borderColor: colors.line, padding: 14, gap: 4 },
+  price: { flexGrow: 1, flexBasis: '45%', minWidth: 150, backgroundColor: colors.card, borderRadius: radius.container, borderWidth: 2, borderColor: colors.line, padding: 14, gap: 4 },
   priceOn: { borderColor: colors.tomato, backgroundColor: colors.tomatoTint },
-  field: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.card, borderRadius: radius.md, borderWidth: 1.5, borderColor: colors.line, paddingHorizontal: 14, minHeight: 52 },
+  field: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.card, borderRadius: radius.card, borderWidth: 1.5, borderColor: colors.line, paddingHorizontal: 14, minHeight: 52 },
   input: { flex: 1, fontFamily: fonts.body, fontSize: 16, color: colors.ink, paddingVertical: 10, outlineStyle: 'none' } as never,
-  pay: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.card, borderRadius: radius.md, borderWidth: 1, borderColor: colors.line, padding: 12 },
+  pay: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.card, borderRadius: radius.card, borderWidth: 1, borderColor: colors.line, padding: 12 },
 });

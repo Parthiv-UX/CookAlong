@@ -4,9 +4,20 @@ export type TimerSpec = {
   seconds: number;
 };
 
+/** What a step asks of the cook. Sets the Cooking Mode layout (Figma: Ingredient-, Technique-, Time-heavy). */
+export type StepKind = 'measure' | 'watch' | 'wait';
+
+/** An ingredient used in one step, with the amount used *in this step* (may be part of the total). */
+export type StepUse = { ingredientId: string; quantity?: string };
+
 export type Step = {
   id: string;
+  /** Short imperative title shown large, e.g. "Add the spices". Falls back to the first words of `text`. */
+  title?: string;
+  /** The full instruction. */
   text: string;
+  kind?: StepKind;
+  uses?: StepUse[];
   /** Where this step starts/ends in the video (seconds). Undefined = no timing known. */
   startSec?: number;
   endSec?: number;
@@ -20,6 +31,8 @@ export type Ingredient = {
   name: string;
   quantity?: string;
   note?: string;
+  /** An alternative the creator themselves mentions ("or use curd"). Shown as "From recipe". */
+  alt?: string;
 };
 
 export type RecipeSource = 'description' | 'creator_comment' | 'video' | 'mixed' | 'sample';
@@ -39,6 +52,8 @@ export type Recipe = {
   hasTiming: boolean;
   /** The creator turned off embedding; the video must be opened in YouTube. */
   embedBlocked?: boolean;
+  /** 'portrait' for Shorts / 9:16 videos. Sets the Reel layouts. */
+  aspect?: 'landscape' | 'portrait';
   createdAt: number;
 };
 
@@ -72,6 +87,11 @@ export type Settings = {
   keepAwake: boolean;
   /** Read captions first and give Gemini text instead of the video (unofficial YouTube endpoint). */
   useTranscript: boolean;
+  /** One-time prompts in Cooking Mode (P5 hands-free, R1 orientation). */
+  askedHandsFree: boolean;
+  seenOrientationHint: boolean;
+  /** Remember the cook's hands-free choice between sessions. */
+  handsFree: boolean;
 };
 
 export const DEFAULT_MODEL = 'gemini-4-hydrogen';
@@ -82,4 +102,7 @@ export const DEFAULT_SETTINGS: Settings = {
   youtubeKey: '',
   keepAwake: true,
   useTranscript: true,
+  askedHandsFree: false,
+  seenOrientationHint: false,
+  handsFree: false,
 };

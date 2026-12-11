@@ -5,7 +5,7 @@ import { callGemini, extractText, type GeminiInput } from './gemini';
 /**
  * One entry point for every AI call.
  *  - Someone who typed their own Gemini key: the phone calls Google directly (no limits from us).
- *  - Everyone else: the call goes to the Cookalong `ai` function, which holds the shared key, checks
+ *  - Everyone else: the call goes to the Cooking Assist `ai` function, which holds the shared key, checks
  *    the user's plan and daily allowance, and calls Gemini. The phone never sees that key.
  */
 export type AiCall = Parameters<typeof callGemini>[0] & {

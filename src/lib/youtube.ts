@@ -44,7 +44,13 @@ export type OEmbedInfo = {
   author?: string;
   /** false when the creator disabled embedding (oEmbed answers 401). */
   embeddable: boolean;
+  width?: number;
+  height?: number;
+  thumbnail?: string;
 };
+
+/** Official thumbnail image for the activation sheet's source card. */
+export const thumbnailUrl = (videoId: string) => `https://i.ytimg.com/vi/${videoId}/mqdefault.jpg`;
 
 /**
  * YouTube's public oEmbed endpoint. 404 = private/removed. 401 = embedding disabled.
@@ -57,8 +63,8 @@ export async function fetchOEmbed(videoId: string, signal?: AbortSignal): Promis
     if (res.status === 404 || res.status === 400) throw new AppError('VIDEO_UNAVAILABLE', `oEmbed ${res.status}`, videoId);
     if (res.status === 401 || res.status === 403) return { embeddable: false };
     if (!res.ok) return null;
-    const j = (await res.json()) as { title?: string; author_name?: string };
-    return { title: j.title, author: j.author_name, embeddable: true };
+    const j = (await res.json()) as { title?: string; author_name?: string; width?: number; height?: number; thumbnail_url?: string };
+    return { title: j.title, author: j.author_name, embeddable: true, width: j.width, height: j.height, thumbnail: j.thumbnail_url };
   } catch (e) {
     if (e instanceof AppError) throw e;
     if (e instanceof Error && e.name === 'AbortError') throw e;

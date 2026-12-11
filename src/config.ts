@@ -1,5 +1,5 @@
 /**
- * Public connection details for the Cookalong backend (Supabase project "Sous Chef").
+ * Public connection details for the Cooking Assist backend (Supabase project "Sous Chef").
  * The publishable key is MEANT to be public: it only identifies the project. What users can do is
  * enforced by Row Level Security in the database and by the `ai` edge function, never by this key.
  * Never put a service_role key or the Gemini key in this file.

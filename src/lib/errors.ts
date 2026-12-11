@@ -58,7 +58,7 @@ export const ERROR_COPY: Record<ErrorCode, ErrorCopy> = {
   NOT_ENGLISH: {
     title: 'Language problem: this recipe is not in English',
     message:
-      'The spoken language or the written recipe is not English. For now Cookalong only understands English recipes.',
+      'The spoken language or the written recipe is not English. For now Cooking Assist only understands English recipes.',
     tips: [
       'Try another video, or look for an English version from the same creator.',
       'English-language support is the first thing we are building; other languages can come later.',
@@ -172,7 +172,7 @@ export const ERROR_COPY: Record<ErrorCode, ErrorCopy> = {
     tone: 'warn',
   },
   PAID_ONLY: {
-    title: 'This is a Cookalong Plus feature',
+    title: 'This is a Cooking Assist Plus feature',
     message: 'Smart extras like missing-ingredient workarounds and reading the video itself are part of Plus.',
     tips: ['Plus also keeps your recipes in the cloud so you can open them on any phone.'],
     actions: ['upgrade', 'try-another'],

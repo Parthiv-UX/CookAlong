@@ -1,23 +1,23 @@
 {
   "expo": {
-    "name": "Cookalong",
+    "name": "Cooking Assist",
     "slug": "cookalong",
     "scheme": "cookalong",
     "version": "0.2.1",
     "orientation": "default",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
-    "backgroundColor": "#FAF4E8",
+    "backgroundColor": "#FAF9F6",
     "splash": {
       "image": "./assets/splash-icon.png",
       "resizeMode": "contain",
-      "backgroundColor": "#FAF4E8"
+      "backgroundColor": "#FAF9F6"
     },
     "android": {
       "package": "com.cookalong.app",
       "versionCode": 5,
       "adaptiveIcon": {
-        "backgroundColor": "#D5472B",
+        "backgroundColor": "#245C45",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -27,7 +27,8 @@
         "android.permission.POST_NOTIFICATIONS",
         "android.permission.USE_EXACT_ALARM",
         "android.permission.VIBRATE",
-        "android.permission.WAKE_LOCK"
+        "android.permission.WAKE_LOCK",
+        "android.permission.RECORD_AUDIO"
       ],
       "predictiveBackGestureEnabled": false,
       "blockedPermissions": [
@@ -57,7 +58,7 @@
       [
         "expo-notifications",
         {
-          "color": "#D5472B"
+          "color": "#245C45"
         }
       ],
       [
@@ -69,7 +70,22 @@
         }
       ],
       "./plugins/withShortNativeBuildPath",
-      "expo-web-browser"
-    ]
+      "expo-web-browser",
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "Cooking Assist listens for “Hey Cook” only while Hands-free is on.",
+          "speechRecognitionPermission": "Cooking Assist turns what you say into cooking commands.",
+          "androidSpeechServicePackages": [
+            "com.google.android.googlequicksearchbox",
+            "com.google.android.as",
+            "com.google.android.tts"
+          ]
+        }
+      ]
+    ],
+    "extra": {
+      "translucentShare": false
+    }
   }
 }

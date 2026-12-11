@@ -1,45 +1,90 @@
+/**
+ * Cooking Mode — Figma "Cooking Assist v2", sections 02–09 and 16.
+ *
+ * Each step is tagged by what it asks of the cook, and the tag sets the layout:
+ *   measure (Ingredient-heavy · quantities lead)   P1 / L1 / P11 / L6
+ *   watch   (Technique-heavy · the demonstration leads) P2 / L2 / P12 / L7
+ *   wait    (Time-heavy · the timer leads)         P3 / L3 / P3b / P3c
+ * Portrait and landscape both work; rotating keeps step, video position, timer, playback and voice.
+ *
+ * The YouTube player is mounted once and positioned over a "video slot" in whichever layout is
+ * showing, so changing step or orientation never reloads the video.
+ */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Linking, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Alert, Linking, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions, type LayoutRectangle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
+import * as Speech from 'expo-speech';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
-import { Banner, Button, Card, Icon, IconButton, Pill, Txt } from '../components/ui';
-import { TimerRing } from '../components/TimerRing';
+import { Btn, CookingControls, IngredientList, ProgressSegments, SheetFrame, StepTypeTag, T, TimerChip } from '../components/ds';
+import { Icon } from '../components/icons';
+import { VoiceBar, VoicePill } from '../components/VoiceBar';
+import { OverlayCard, OVERLAY_MS, type Overlay } from '../components/overlays';
+import { TimerCard } from '../components/TimerCard';
+import { StepStrip, VideoBadge, VideoUnavailable, WatchThisStep } from '../components/video';
+import { StepOverview } from '../components/StepOverview';
 import { YtPlayer, type YtPlayerHandle } from '../components/YtPlayer';
-import { colors, fonts, radius } from '../theme';
-import { backTarget, formatTimer, isVideoDriven, rewindTarget, stepProgress, timerRemainingSec, type Phase } from '../lib/cook';
+import { color, radius } from '../theme';
+import { timerRemainingSec } from '../lib/cook';
 import { useTimers } from '../lib/timers';
-import type { Recipe, Settings, Step, TimerSpec } from '../types';
-import type { TimerState } from '../lib/cook';
+import { clock2, stepInstruction, stepKind, stepTitle, stepUses, upNext } from '../lib/steps';
+import { answerHowMuch, answerSwap, canSwap } from '../lib/voice/answers';
+import { intentLabel, type Intent } from '../lib/voice/commands';
+import { useVoice, type IntentResult } from '../lib/voice/useVoice';
+import type { Recipe, Settings } from '../types';
 
-type Props = { recipe: Recipe; steps: Step[]; settings: Settings; onExit: () => void };
+type Props = {
+  recipe: Recipe;
+  settings: Settings;
+  onSettings: (patch: Partial<Settings>) => void;
+  /** Finish Cooking: close the mode. */
+  onExit: () => void;
+  /** Return to YouTube: resume the source. */
+  onReturnToSource: () => void;
+  /** Open the step overview straight away ("Review steps" on the Ready sheet). */
+  startWithOverview?: boolean;
+};
 
-export function CookScreen({ recipe, steps, settings, onExit }: Props) {
+export function CookScreen({ recipe, settings, onSettings, onExit, onReturnToSource, startWithOverview }: Props) {
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
   const landscape = width > height;
-  const player = useRef<YtPlayerHandle>(null);
+  const reel = recipe.aspect === 'portrait';
+  const steps = recipe.steps;
+
+  // ---- cooking state
   const [idx, setIdx] = useState(0);
-  const [phase, setPhase] = useState<Phase>('ready');
-  // Mirrors the real player state (reported by the player itself), so the Pause/Resume label is always true.
-  const [playing, setPlaying] = useState(false);
-  // The web preview cannot receive player events, so only Android/iOS wait for the player.
+  const [done, setDone] = useState<Set<number>>(new Set());
+  const [finished, setFinished] = useState(false);
+  const startedAt = useRef(Date.now());
+  const step = steps[idx];
+  const kind = stepKind(step, recipe);
+  const isLast = idx === steps.length - 1;
+
+  // ---- player state
+  const player = useRef<YtPlayerHandle>(null);
   const [ready, setReady] = useState(Platform.OS === 'web');
   const [playerError, setPlayerError] = useState<string | null>(null);
-  const [showAll, setShowAll] = useState(false);
-  const [completed, setCompleted] = useState<Set<number>>(new Set());
   const [clock, setClock] = useState(0);
-  const lastTime = useRef(0);
-
-  const step = steps[idx];
-  const allTimers = useMemo(() => steps.flatMap((s) => s.timers), [steps]);
-  const T = useTimers(allTimers);
+  const [duration, setDuration] = useState<number | undefined>();
+  const [repeating, setRepeating] = useState(false);
+  const [peek, setPeek] = useState(false); // "Watch this step" on a wait step
+  const [ducked, setDucked] = useState(false);
   const videoUnavailable = !!recipe.embedBlocked || !!playerError;
-  const driven = isVideoDriven(step, recipe.hasTiming) && !videoUnavailable;
-  const canPeek = !videoUnavailable && recipe.hasTiming && step.startSec !== undefined && !driven;
-  // Portrait: full width on top. Landscape: video on the left, steps on the right.
-  const playerW = landscape ? Math.round(Math.min(width * 0.52, (height - insets.top - 48) * (16 / 9))) : Math.min(width, 640);
-  const playerH = Math.round((playerW * 9) / 16);
+  const timed = step.startSec !== undefined;
+
+  // ---- overlays, sheets, prompts
+  const [overlay, setOverlay] = useState<Overlay | null>(null);
+  const [askedId, setAskedId] = useState<string | null>(null);
+  const [showSteps, setShowSteps] = useState(!!startWithOverview);
+  const [pendingJump, setPendingJump] = useState<number | null>(null);
+  const [handsFreePrompt, setHandsFreePrompt] = useState(!settings.askedHandsFree && !startWithOverview);
+
+  // ---- timers (keep running across steps)
+  const allTimers = useMemo(() => steps.flatMap((s) => s.timers), [steps]);
+  const T_ = useTimers(allTimers);
+  const stepTimer = step.timers[0];
+  const timerStepOf = useCallback((id: string) => steps.findIndex((s) => s.timers.some((t) => t.id === id)), [steps]);
 
   useEffect(() => {
     if (!settings.keepAwake) return;
@@ -47,267 +92,681 @@ export function CookScreen({ recipe, steps, settings, onExit }: Props) {
     return () => void deactivateKeepAwake('cooking');
   }, [settings.keepAwake]);
 
-  // If the player never reports ready, say so instead of leaving a dead button.
+  // The player never loaded → explain it instead of a dead box.
   useEffect(() => {
     if (ready || recipe.embedBlocked || Platform.OS === 'web') return;
     const t = setTimeout(() => setPlayerError((e) => e ?? 'timeout'), 15000);
     return () => clearTimeout(t);
   }, [ready, recipe.embedBlocked]);
 
-  // New step → make sure the video is stopped, then ready (video-driven) or waiting (you just cook).
+  // ---- video behaviour per step: play this step's part, then stop and wait for the cook.
+  const autoPlayed = useRef(-1);
+  const blocked = handsFreePrompt || showSteps;
   useEffect(() => {
     player.current?.pause();
     player.current?.clearStop();
-    setPlaying(false);
-    setPhase(driven ? 'ready' : 'waiting');
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    setRepeating(false);
+    setPeek(false);
+    setAskedId(null);
   }, [idx]);
+  useEffect(() => {
+    if (!ready || blocked || videoUnavailable || autoPlayed.current === idx) return;
+    autoPlayed.current = idx;
+    if (timed && kind !== 'wait' && !step.adapted) player.current?.playFrom(step.startSec!, step.endSec);
+  }, [ready, blocked, videoUnavailable, idx, timed, kind, step]);
 
-  const onTime = useCallback((t: number, state: number) => {
-    lastTime.current = t;
+  const playStepPart = useCallback(() => {
+    if (step.startSec === undefined || videoUnavailable) return false;
+    player.current?.playFrom(step.startSec, step.endSec);
+    setRepeating(true);
+    return true;
+  }, [step, videoUnavailable]);
+
+  const onTime = useCallback((t: number, _state: number, d?: number) => {
     setClock(t);
-    setPlaying(state === 1 || state === 3);
-    if (state === 0) setPhase((p) => (p === 'playing' ? 'waiting' : p));
+    if (d) setDuration(d);
   }, []);
-
-  // The player paused itself at the end of the step.
   const onStopped = useCallback(() => {
-    setPlaying(false);
-    setPhase((p) => (p === 'playing' ? 'waiting' : p));
+    setRepeating(false);
     if (Platform.OS !== 'web') void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
   }, []);
-
   const onPlayerReady = useCallback(() => setReady(true), []);
   const onPlayerError = useCallback((e: string) => setPlayerError(e), []);
 
-  const playPart = useCallback(() => {
-    if (step.startSec === undefined) return;
-    player.current?.playFrom(step.startSec, step.endSec);
-    setClock(step.startSec);
-    setPlaying(true);
-    setPhase('playing');
-  }, [step]);
+  // ---- navigation
+  const goTo = useCallback(
+    (i: number) => {
+      if (i < 0 || i >= steps.length) return;
+      setOverlay(null);
+      setPendingJump(null);
+      setShowSteps(false);
+      setIdx(i);
+    },
+    [steps.length],
+  );
+  const next = useCallback(() => {
+    setDone((d) => new Set(d).add(idx));
+    if (idx >= steps.length - 1) {
+      player.current?.pause();
+      setFinished(true);
+      return;
+    }
+    goTo(idx + 1);
+  }, [idx, steps.length, goTo]);
+  const previous = useCallback(() => goTo(idx - 1), [idx, goTo]);
+  const repeat = useCallback(() => {
+    if (playStepPart()) return;
+    // No video for this step: read it out instead, so Repeat still does something useful.
+    Speech.stop();
+    Speech.speak(`${stepTitle(step)}. ${step.text}`, { language: 'en-IN', rate: 0.95 });
+  }, [playStepPart, step]);
+  const pickStep = useCallback(
+    (i: number) => {
+      if (i > idx + 1 && [...Array(i - idx - 1)].some((_, k) => !done.has(idx + 1 + k))) setPendingJump(i);
+      else goTo(i);
+    },
+    [idx, done, goTo],
+  );
 
-  // After a step has ended: go back 10 s from where it ended and play that bit again (it stops at the end again).
-  const rewindFromEnd = useCallback(() => {
-    const to = rewindTarget(step, lastTime.current);
-    player.current?.playFrom(to, step.endSec);
-    setClock(to);
-    setPlaying(true);
-    setPhase('playing');
-  }, [step]);
+  // ---- timers: alert when one finishes on another step
+  const prevStatus = useRef<Record<string, string>>({});
+  const announceRef = useRef<(t: string) => void>(() => {});
+  useEffect(() => {
+    for (const spec of allTimers) {
+      const st = T_.timers[spec.id]?.status;
+      if (st === 'done' && prevStatus.current[spec.id] === 'running') {
+        const at = timerStepOf(spec.id);
+        announceRef.current(`${spec.label} timer done. Check the pot.`);
+        if (at !== idx) setOverlay({ kind: 'timerDone', label: spec.label, stepIndex: at });
+      }
+      prevStatus.current[spec.id] = st;
+    }
+  }, [T_.timers, allTimers, idx, timerStepOf]);
 
-  const next = () => {
-    player.current?.pause();
-    setPlaying(false);
-    setCompleted((c) => new Set(c).add(idx));
-    if (idx >= steps.length - 1) return setPhase('done');
-    setIdx(idx + 1);
-  };
+  // ---- overlays settle away on their own
+  useEffect(() => {
+    if (!overlay) return;
+    const ms = OVERLAY_MS[overlay.kind];
+    if (!ms) return;
+    const t = setTimeout(() => {
+      setOverlay(null);
+      setAskedId(null);
+    }, ms);
+    return () => clearTimeout(t);
+  }, [overlay]);
 
-  const jumpTo = (i: number) => {
-    setShowAll(false);
-    setIdx(i);
-  };
+  // Orientation hint (R1): once, in portrait, after the hands-free prompt; never over the step.
+  useEffect(() => {
+    if (settings.seenOrientationHint || handsFreePrompt || landscape || reel) return;
+    const t = setTimeout(() => {
+      setOverlay((o) => o ?? { kind: 'orientation' });
+      onSettings({ seenOrientationHint: true });
+    }, 1200);
+    return () => clearTimeout(t);
+  }, [settings.seenOrientationHint, handsFreePrompt, landscape, reel, onSettings]);
 
-  if (phase === 'done') {
+  // ---- swaps (touch) and answers (voice)
+  const showSwap = useCallback(
+    (ingredientId: string, spoken: boolean) => {
+      const ing = recipe.ingredients.find((i) => i.id === ingredientId);
+      if (!ing) return null;
+      const a = answerSwap(ing, recipe);
+      if (a.kind !== 'swap') return null;
+      setAskedId(ingredientId);
+      setOverlay({ kind: 'swap', source: a.source, text: a.text, spoken });
+      return a;
+    },
+    [recipe],
+  );
+
+  // ---- voice
+  const onIntent = useCallback(
+    (i: Intent): IntentResult => {
+      const sub = (n: number) => `Step ${n + 1} · ${stepTitle(steps[n])}`;
+      switch (i.type) {
+        case 'next':
+          if (showSteps && pendingJump !== null) return { kind: 'ignored' };
+          next();
+          return { kind: 'heard', label: intentLabel(i), sub: isLast ? 'Finishing' : sub(idx + 1) };
+        case 'previous':
+          if (idx === 0) return { kind: 'heard', label: intentLabel(i), sub: 'Already at Step 1' };
+          previous();
+          return { kind: 'heard', label: intentLabel(i), sub: sub(idx - 1) };
+        case 'repeat': {
+          const ok = playStepPart();
+          if (!ok) return { kind: 'answer', sub: stepTitle(step), speak: `${stepTitle(step)}. ${step.text}` };
+          return { kind: 'heard', label: intentLabel(i), sub: `Replaying Step ${idx + 1}` };
+        }
+        case 'pause':
+          player.current?.pause();
+          setOverlay({ kind: 'paused' });
+          return { kind: 'heard', label: 'Pause', sub: 'Video paused' };
+        case 'play':
+          player.current?.play();
+          setOverlay(null);
+          return { kind: 'heard', label: 'Play', sub: 'Video playing' };
+        case 'startTimer': {
+          if (!stepTimer) return { kind: 'answer', sub: 'No timer on this step', speak: 'This step has no timer.' };
+          T_.start(stepTimer.id);
+          return { kind: 'heard', label: intentLabel(i), sub: `Timer started · ${Math.round(stepTimer.seconds / 60)} min` };
+        }
+        case 'pauseTimer': {
+          const running = allTimers.find((t) => T_.timers[t.id]?.status === 'running');
+          if (!running) return { kind: 'answer', sub: 'No timer running', speak: 'No timer is running.' };
+          T_.stop(running.id);
+          return { kind: 'heard', label: intentLabel(i), sub: 'Timer paused' };
+        }
+        case 'addTime': {
+          const t = stepTimer && T_.timers[stepTimer.id]?.status !== 'idle' ? stepTimer : allTimers.find((x) => ['running', 'done', 'stopped'].includes(T_.timers[x.id]?.status));
+          if (!t) return { kind: 'answer', sub: 'No timer to extend', speak: 'There is no timer running.' };
+          T_.add(t.id, i.minutes * 60);
+          return { kind: 'heard', label: intentLabel(i), sub: `${t.label} timer +${i.minutes} min` };
+        }
+        case 'showSteps':
+          setShowSteps(true);
+          return { kind: 'heard', label: intentLabel(i), sub: 'Cooking progress' };
+        case 'closeSteps':
+          setShowSteps(false);
+          setPendingJump(null);
+          setOverlay(null);
+          return { kind: 'heard', label: intentLabel(i), sub: `Step ${idx + 1}` };
+        case 'goToStep': {
+          const n = i.step - 1;
+          if (n < 0 || n >= steps.length) return { kind: 'answer', sub: `There are ${steps.length} steps`, speak: `This recipe has ${steps.length} steps.` };
+          if (n > idx + 1) {
+            setShowSteps(true);
+            setPendingJump(n);
+            return { kind: 'heard', label: intentLabel(i), sub: 'Say “Yes” to jump' };
+          }
+          goTo(n);
+          return { kind: 'heard', label: intentLabel(i), sub: sub(n) };
+        }
+        case 'yes':
+          if (pendingJump !== null) {
+            const n = pendingJump;
+            goTo(n);
+            return { kind: 'heard', label: 'Yes', sub: sub(n) };
+          }
+          if (overlay?.kind === 'upNext' || overlay?.kind === 'timerDone') {
+            const n = overlay.stepIndex;
+            goTo(n);
+            return { kind: 'heard', label: 'Yes', sub: sub(n) };
+          }
+          return { kind: 'ignored' };
+        case 'no':
+          setPendingJump(null);
+          setOverlay(null);
+          return { kind: 'heard', label: 'Stay', sub: `Still on Step ${idx + 1}` };
+        case 'whatsNext': {
+          const u = upNext(recipe, idx);
+          if (!u) return { kind: 'answer', sub: 'This is the last step', speak: 'This is the last step.' };
+          setOverlay({ kind: 'upNext', stepIndex: u.index, title: u.title, text: stepInstruction(steps[u.index]) ?? '' });
+          return { kind: 'heard', label: intentLabel(i), sub: `Showing Step ${u.index + 1} · nothing moved` };
+        }
+        case 'howMuch': {
+          const a = answerHowMuch(i.query, recipe, idx);
+          if (a.kind === 'noMatch') return { kind: 'answer', sub: `No ${i.query} in this recipe`, speak: a.spoken };
+          setAskedId(a.stepIndex === idx || a.stepIndex === undefined ? a.ingredient.id : null);
+          setOverlay({ kind: 'answer', quantity: a.quantity, name: a.ingredient.name, stepLabel: a.stepIndex !== undefined ? `Step ${a.stepIndex + 1}` : undefined, spoken: true });
+          return { kind: 'answer', sub: `“${a.spoken.replace(/\.$/, '')}”`, speak: a.spoken };
+        }
+        case 'substitute': {
+          const a = answerSwap(i.query, recipe);
+          if (a.kind === 'noMatch') return { kind: 'answer', sub: `No ${i.query} in this recipe`, speak: a.spoken };
+          showSwap(a.ingredient.id, true);
+          return { kind: 'answer', sub: a.source === 'suggestion' ? 'Generated suggestion' : a.source === 'recipe' ? 'From the recipe' : 'No trusted swap', speak: a.spoken };
+        }
+        case 'handsFreeOff':
+          setTimeout(() => toggleRef.current(), 0);
+          return { kind: 'heard', label: intentLabel(i), sub: 'Hands-free off' };
+        case 'unknown':
+          setOverlay({ kind: 'notUnderstood' });
+          return { kind: 'notUnderstood' };
+      }
+    },
+    [steps, next, previous, isLast, idx, playStepPart, step, stepTimer, T_, allTimers, showSteps, pendingJump, goTo, overlay, recipe, showSwap],
+  );
+
+  const onDuck = useCallback((d: boolean) => {
+    setDucked(d);
+    player.current?.setVolume(d ? 20 : 100);
+  }, []);
+  const vocabulary = useMemo(() => recipe.ingredients.map((i) => i.name), [recipe.ingredients]);
+  const V = useVoice({ onIntent, onDuck, vocabulary });
+  announceRef.current = V.announce;
+
+  const toggleHandsFree = useCallback(() => {
+    if (V.voice.handsFree) {
+      V.disable();
+      onSettings({ handsFree: false });
+    } else {
+      void V.enable().then((ok) => onSettings({ handsFree: ok }));
+    }
+  }, [V, onSettings]);
+  const toggleRef = useRef(toggleHandsFree);
+  toggleRef.current = toggleHandsFree;
+
+  // Re-enable hands-free if the cook chose it last time (they already gave permission then).
+  const restored = useRef(false);
+  useEffect(() => {
+    if (restored.current || handsFreePrompt || !settings.handsFree) return;
+    restored.current = true;
+    void V.enable();
+  }, [handsFreePrompt, settings.handsFree, V]);
+
+  // "Done. Enjoy your curry." — spoken once.
+  useEffect(() => {
+    if (finished) V.announce(`Done. Enjoy your ${recipe.title.replace(/\s*[|(].*$/, '').toLowerCase()}.`);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [finished]);
+
+  const exit = useCallback(() => {
+    const running = allTimers.some((t) => T_.timers[t.id]?.status === 'running');
+    if (!running) return onExit();
+    Alert.alert('Leave cooking?', 'Your running timer will stop.', [
+      { text: 'Keep cooking', style: 'cancel' },
+      { text: 'Leave', style: 'destructive', onPress: onExit },
+    ]);
+  }, [allTimers, T_.timers, onExit]);
+
+  // ---- the video slot: measured in each layout, the player is positioned over it
+  const rootRef = useRef<React.ComponentRef<typeof View>>(null);
+  const slotRef = useRef<React.ComponentRef<typeof View>>(null);
+  const [slot, setSlot] = useState<LayoutRectangle | null>(null);
+  const measureSlot = useCallback(() => {
+    requestAnimationFrame(() => {
+      if (!slotRef.current || !rootRef.current) return setSlot(null);
+      slotRef.current.measureInWindow((x, y, w, h) => {
+        rootRef.current?.measureInWindow((rx, ry) => {
+          if (w > 0 && h > 0)
+            setSlot((p) => {
+              const n = { x: Math.round(x - rx), y: Math.round(y - ry), width: Math.round(w), height: Math.round(h) };
+              return p && p.x === n.x && p.y === n.y && p.width === n.width && p.height === n.height ? p : n;
+            });
+        });
+      });
+    });
+  }, []);
+
+  // ---- derived view data
+  const uses = stepUses(step, recipe, canSwap);
+  const instruction = stepInstruction(step);
+  const timerElsewhere = allTimers.find((t) => !step.timers.some((s) => s.id === t.id) && ['running', 'done'].includes(T_.timers[t.id]?.status));
+  const timerChip = timerElsewhere
+    ? {
+        label: T_.timers[timerElsewhere.id].status === 'done' ? `${timerElsewhere.label} done` : `${timerElsewhere.label} ${clock2(timerRemainingSec(T_.timers[timerElsewhere.id], T_.now))}`,
+        step: timerStepOf(timerElsewhere.id),
+      }
+    : null;
+  const showVideo = !(kind === 'wait' && !peek) || landscape;
+  const videoReason =
+    recipe.embedBlocked || playerError === 'embed_not_allowed'
+      ? 'The creator doesn’t allow this video in other apps. The step still works without it.'
+      : playerError === 'timeout'
+        ? 'The player didn’t load. Check your connection. The step still works without it.'
+        : 'The step still works without it.';
+
+  if (finished) {
+    const mins = Math.max(1, Math.round((Date.now() - startedAt.current) / 60000));
     return (
-      <View style={[styles.doneWrap, { paddingTop: insets.top + (landscape ? 20 : 60), paddingBottom: insets.bottom + 24 }]}>
-        <View style={styles.doneBubble}>
-          <Icon name="check" size={40} color={colors.white} />
+      <Completion
+        title={recipe.title}
+        steps={steps.length}
+        done={done.size}
+        minutes={mins}
+        insetTop={insets.top}
+        insetBottom={insets.bottom}
+        onFinish={onExit}
+        onReturn={onReturnToSource}
+      />
+    );
+  }
+
+  // ---- shared pieces
+  // A plain element factory (not a component) so React keeps the same View between renders.
+  const videoSlot = (style: object) => <View ref={slotRef} onLayout={measureSlot} style={[style, { backgroundColor: color.videoBg }]} collapsable={false} />;
+
+  const titleBlock = (big?: boolean, small?: boolean) => (
+    <View style={{ gap: small ? 2 : 6 }}>
+      <T v="stepTitle" accessibilityRole="header" testID="step-title" style={big ? { fontSize: 36, lineHeight: 42 } : small ? { fontSize: 20, lineHeight: 25 } : landscape ? { fontSize: 26, lineHeight: 32 } : { fontSize: 28, lineHeight: 34 }}>
+        {stepTitle(step)}
+      </T>
+      {instruction ? (
+        <T
+          v="instruction"
+          numberOfLines={small ? 2 : undefined}
+          style={[kind === 'watch' && !landscape ? { fontSize: 20, lineHeight: 28, color: color.text } : { fontSize: 16, lineHeight: 23 }, big && { fontSize: 20, lineHeight: 28, color: color.text }, small && { fontSize: 14, lineHeight: 19 }]}
+        >
+          {instruction}
+        </T>
+      ) : null}
+      {step.adapted ? <T v="caption" style={{ color: color.saffronInk }}>Changed for your swap: {step.adapted.reason}</T> : null}
+    </View>
+  );
+
+  const timerBlock = stepTimer ? (
+    <TimerCard
+      label={stepTimer.label}
+      state={T_.timers[stepTimer.id]}
+      now={T_.now}
+      compact={landscape}
+      onStart={() => T_.start(stepTimer.id)}
+      onPause={() => T_.stop(stepTimer.id)}
+      onAddMinute={() => T_.add(stepTimer.id, 60)}
+      onNextStep={isLast ? undefined : next}
+    />
+  ) : null;
+
+  const controls = (
+    <CookingControls onPrevious={previous} onRepeat={repeat} onNext={next} canGoBack={idx > 0} canRepeat isLast={isLast} repeating={repeating} compact={landscape} />
+  );
+
+  const strip =
+    timed && !videoUnavailable ? (
+      <StepStrip
+        startSec={step.startSec!}
+        endSec={step.endSec}
+        durationSec={duration}
+        currentSec={clock}
+        label={kind === 'watch' ? 'In the video' : 'This step in the video'}
+        onReplay={kind === 'watch' ? repeat : undefined}
+      />
+    ) : null;
+
+  // ---------------------------------------------------------------------------------------------
+  // Layouts
+  // ---------------------------------------------------------------------------------------------
+  let body: React.ReactNode;
+  if (!landscape) {
+    const vw = width - 32;
+    let videoArea: React.ReactNode = null;
+    if (kind === 'wait' && !peek) {
+      videoArea = timed && !videoUnavailable ? <WatchThisStep videoId={recipe.videoId} startSec={step.startSec!} endSec={step.endSec} onPress={() => { setPeek(true); setTimeout(playStepPart, 400); }} /> : null;
+    } else if (reel && kind === 'measure') {
+      // P11: the vertical video sits beside the quantities at its native ratio.
+      const rw = Math.min(180, (width - 48) * 0.48);
+      videoArea = (
+        <View style={{ flexDirection: 'row', gap: 16 }}>
+          {videoSlot({ width: rw, height: (rw * 16) / 9, borderRadius: radius.button, overflow: 'hidden' })}
+          <View style={{ flex: 1 }}>
+            <IngredientList rows={uses} askedId={askedId} onSwap={(id) => showSwap(id, false)} layout="stack" />
+          </View>
         </View>
-        <Txt variant="hero" style={{ textAlign: 'center' }}>All done.{'\n'}Enjoy!</Txt>
-        <Txt variant="bodySoft" style={{ textAlign: 'center' }}>{recipe.title}</Txt>
-        <View style={{ flex: 1 }} />
-        <Button label="Back to my recipes" icon="home" onPress={onExit} style={{ alignSelf: 'stretch' }} />
-        <Button label="Cook it again" variant="secondary" onPress={() => { setIdx(0); setCompleted(new Set()); setPhase(isVideoDriven(steps[0], recipe.hasTiming) && !videoUnavailable ? 'ready' : 'waiting'); }} style={{ alignSelf: 'stretch' }} />
+      );
+    } else if (reel) {
+      // P12: the Reel grows and is centred; only narrow side bands remain.
+      const rh = Math.min(height * 0.5, 416);
+      videoArea = (
+        <View style={{ marginHorizontal: -16, backgroundColor: color.toastBg, alignItems: 'center' }}>
+          {videoSlot({ width: (rh * 9) / 16, height: rh })}
+        </View>
+      );
+    } else if (kind === 'watch') {
+      // P2: edge-to-edge 16:9 player.
+      videoArea = videoSlot({ marginHorizontal: -16, height: (width * 9) / 16 });
+    } else {
+      videoArea = videoSlot({ width: vw, height: (vw * 9) / 16, borderRadius: radius.button, overflow: 'hidden' });
+    }
+
+    body = (
+      <View style={{ flex: 1, paddingTop: insets.top, paddingHorizontal: 16 }}>
+        <TopBar title={recipe.title} onExit={exit} onSteps={() => setShowSteps(true)} />
+        <View style={{ gap: 4, marginBottom: 10 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 28 }}>
+            <T v="supporting" style={{ fontFamily: 'Inter_600SemiBold' }}>Step {idx + 1} of {steps.length}</T>
+            {timerChip ? <TimerChip label={timerChip.label} onPress={() => goTo(timerChip.step)} /> : <StepTypeTag kind={kind} />}
+          </View>
+          <ProgressSegments total={steps.length} current={idx} done={done} />
+        </View>
+        {videoUnavailable && showVideo && !(kind === 'wait' && !peek) ? (
+          <View style={{ height: ((width - 32) * 9) / 16, borderRadius: radius.button, overflow: 'hidden' }}>
+            <VideoUnavailable reason={videoReason} onRetry={recipe.embedBlocked ? undefined : () => { setPlayerError(null); setReady(false); }} onOpen={() => void Linking.openURL(recipe.url)} />
+          </View>
+        ) : (
+          videoArea
+        )}
+        <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingTop: 14, paddingBottom: 16, gap: 14 }} showsVerticalScrollIndicator={false}>
+          {kind === 'watch' && strip && !reel ? strip : null}
+          {titleBlock()}
+          {kind === 'wait' ? timerBlock : null}
+          {!(reel && kind === 'measure') ? <IngredientList rows={uses} askedId={askedId} onSwap={(id) => showSwap(id, false)} /> : null}
+        </ScrollView>
+        <View style={{ gap: 8, paddingBottom: insets.bottom + 10, paddingTop: 6 }}>
+          {controls}
+          <VoiceBar voice={V.voice} onToggle={toggleHandsFree} onTapToSpeak={() => void V.tapToSpeak()} onRetry={() => void V.retry()} />
+        </View>
+      </View>
+    );
+  } else {
+    // ---- landscape: video left, step right (L1/L2/L3, L6/L7 for Reels)
+    const topH = 52;
+    const usableH = height - insets.top - insets.bottom - topH - 12;
+    // Wait steps keep room under the video for the step title (L3); others only need the strip.
+    const leftW = reel ? Math.min(usableH * (9 / 16), width * 0.28) : Math.min(width * (kind === 'watch' ? 0.56 : kind === 'wait' ? 0.44 : 0.5), ((usableH - (kind === 'wait' ? 120 : 66)) * 16) / 9);
+    const vh = reel ? usableH : (leftW * 9) / 16;
+    body = (
+      <View style={{ flex: 1, paddingTop: insets.top + 4, paddingLeft: insets.left + 16, paddingRight: insets.right + 16 }}>
+        <View style={{ height: topH, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <IconLabel icon="close" label="Exit" onPress={exit} testID="cook-exit" />
+          <View style={{ gap: 4 }}>
+            <T v="label">Step {idx + 1} of {steps.length}</T>
+            <ProgressSegments total={steps.length} current={idx} done={done} compact />
+          </View>
+          <T v="supporting" numberOfLines={1} style={{ flex: 1 }}>{recipe.title}</T>
+          {timerChip ? <TimerChip label={timerChip.label} onPress={() => goTo(timerChip.step)} /> : null}
+          <VoicePill voice={V.voice} onToggle={toggleHandsFree} onTapToSpeak={() => void V.tapToSpeak()} />
+          <IconLabel icon="list" label="Steps" onPress={() => setShowSteps(true)} testID="cook-steps" />
+        </View>
+        <View style={{ flex: 1, flexDirection: 'row', gap: 16, paddingBottom: insets.bottom + 8 }}>
+          <View style={{ width: leftW, gap: 10 }}>
+            {videoUnavailable ? (
+              <View style={{ width: leftW, height: vh, borderRadius: radius.button, overflow: 'hidden' }}>
+                <VideoUnavailable reason={videoReason} onOpen={() => void Linking.openURL(recipe.url)} />
+              </View>
+            ) : (
+              videoSlot({ width: leftW, height: vh, borderRadius: radius.button, overflow: 'hidden' })
+            )}
+            {!reel ? strip : null}
+            {!reel && kind === 'wait' ? titleBlock(false, true) : null}
+          </View>
+          <View style={{ flex: 1 }}>
+            <ScrollView style={{ flex: 1 }} contentContainerStyle={{ gap: 12, paddingBottom: 12 }} showsVerticalScrollIndicator={false}>
+              {kind === 'wait' && !reel ? timerBlock : titleBlock(reel && kind === 'watch')}
+              {kind === 'wait' && reel ? timerBlock : null}
+              {reel && kind === 'watch' && timed && !videoUnavailable ? (
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
+                  <View>
+                    <T v="caption">In the video</T>
+                    <T v="label">{clock2(step.startSec!)}{step.endSec !== undefined ? ` – ${clock2(step.endSec)}` : ''}</T>
+                  </View>
+                  <Btn type="tonal" size="small" icon="replay" label="Replay this moment" onPress={repeat} />
+                </View>
+              ) : null}
+              {kind !== 'wait' ? <IngredientList rows={uses} askedId={askedId} onSwap={(id) => showSwap(id, false)} layout={reel ? 'tiles' : 'rows'} /> : null}
+            </ScrollView>
+            {controls}
+          </View>
+        </View>
       </View>
     );
   }
 
-  const stepTimers = step.timers;
-  const runningElsewhere = allTimers.filter((t) => !stepTimers.some((s) => s.id === t.id) && ['running', 'done'].includes(T.timers[t.id]?.status));
-  const isLast = idx === steps.length - 1;
-  const prog = driven || phase === 'playing' ? stepProgress(clock, step) : undefined;
-
-  const videoBlock = (
-    <View style={[styles.videoWrap, landscape ? { width: playerW + insets.left, paddingLeft: insets.left, paddingTop: insets.top } : { paddingTop: insets.top }]}>
-      <View style={styles.topBar}>
-        <IconButton name="x" label="Leave cooking" color={colors.white} onPress={onExit} testID="leave-cook" />
-        <Txt variant="caption" numberOfLines={1} style={{ flex: 1, color: '#E9DCC4', textAlign: 'center' }}>{recipe.title}</Txt>
-        <View style={{ width: 44 }} />
-      </View>
-      <View style={{ alignSelf: 'center', width: playerW, height: playerH, backgroundColor: '#000' }}>
-        {videoUnavailable ? (
-          <View style={styles.noVideo}>
-            <Icon name="video-off" size={26} color="#E9DCC4" />
-            <Txt variant="bodySoft" style={{ color: '#E9DCC4', textAlign: 'center' }}>
-              {recipe.embedBlocked || playerError === 'embed_not_allowed' ? "The creator doesn't allow this video inside other apps. You can still follow the steps." : playerError === 'timeout' ? 'The video player did not load. Check your connection. You can still follow the steps.' : playerError === 'video_not_found' ? 'This video could not be loaded.' : 'The video could not be played here. You can still follow the steps.'}
-            </Txt>
-            <Button label="Open in YouTube" icon="external-link" small variant="secondary" onPress={() => void Linking.openURL(recipe.url)} />
-          </View>
-        ) : (
-          <YtPlayer ref={player} videoId={recipe.videoId} width={playerW} height={playerH} controls={!recipe.hasTiming} onReady={onPlayerReady} onError={onPlayerError} onTime={onTime} onStopped={onStopped} />
-        )}
-      </View>
-    </View>
-  );
+  // The player is hidden (but alive) when no slot is on screen.
+  const hasSlot = !videoUnavailable && (landscape || !(kind === 'wait' && !peek));
+  const rect = hasSlot && slot ? slot : null;
+  const overlayCompact = landscape || (rect ? rect.height < 200 : false);
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.bg, flexDirection: landscape ? 'row' : 'column' }}>
-      {videoBlock}
+    <View ref={rootRef} style={{ flex: 1, backgroundColor: color.background }} collapsable={false}>
+      {body}
 
-      <View style={{ flex: 1, paddingRight: landscape ? insets.right : 0 }}>
-        <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 20, paddingTop: landscape ? insets.top + 12 : 20, paddingBottom: 24, gap: 14 }}>
-          <View style={{ gap: 8 }}>
-            <View style={styles.progressRow}>
-              <Txt variant="label">Step {idx + 1} of {steps.length}</Txt>
-              {phase === 'waiting' ? <Pill label="Your turn" tone="tomato" icon="user" /> : phase === 'playing' ? <Pill label="Watch this part" tone="basil" icon="play-circle" /> : <Pill label="Up next" icon="clock" />}
-            </View>
-            <View style={styles.segments}>
-              {steps.map((_, i) => (
-                <View key={i} style={[styles.segment, i < idx || completed.has(i) ? { backgroundColor: colors.basil } : i === idx ? { backgroundColor: colors.tomato } : null]} />
-              ))}
-            </View>
+      {/* The one YouTube player, floated over the current slot. */}
+      {!videoUnavailable ? (
+        <View
+          pointerEvents={rect ? 'auto' : 'none'}
+          style={rect ? { position: 'absolute', left: rect.x, top: rect.y, width: rect.width, height: rect.height, borderRadius: kind === 'watch' && !landscape && !reel ? 0 : radius.button, overflow: 'hidden', backgroundColor: color.videoBg } : s.hiddenPlayer}
+        >
+          <YtPlayer
+            ref={player}
+            videoId={recipe.videoId}
+            width={rect ? rect.width : 160}
+            height={rect ? rect.height : 90}
+            controls
+            onReady={onPlayerReady}
+            onError={onPlayerError}
+            onTime={onTime}
+            onStopped={onStopped}
+          />
+          {rect && ducked ? <VideoBadge icon="volume" label="Recipe audio lowered" /> : rect && repeating ? <VideoBadge icon="replay" label={`Replaying Step ${idx + 1}`} /> : null}
+        </View>
+      ) : null}
+
+      {/* Overlay cards sit over the lower video — never over the step or the controls. */}
+      {overlay ? (
+        <View
+          pointerEvents="box-none"
+          style={
+            rect && overlay.kind !== 'orientation'
+              ? { position: 'absolute', left: rect.x + 10, width: Math.min(rect.width - 20, 420), top: Math.max(rect.y + 10, rect.y + rect.height - 10 - (overlayCompact ? 120 : 150)) }
+              : rect
+                ? { position: 'absolute', left: rect.x + 16, right: width - rect.x - rect.width + 16, top: rect.y + 24 }
+                : { position: 'absolute', left: 16, right: 16, bottom: insets.bottom + 150 }
+          }
+        >
+          <OverlayCard
+            o={overlay}
+            compact={overlayCompact}
+            onClose={() => {
+              setOverlay(null);
+              setAskedId(null);
+            }}
+            onGoTo={goTo}
+            onTryAgain={() => {
+              setOverlay(null);
+              if (V.voice.handsFree) V.announce('Go ahead.');
+              else void V.tapToSpeak();
+            }}
+          />
+        </View>
+      ) : null}
+
+      {showSteps ? (
+        <StepOverview
+          recipe={recipe}
+          current={idx}
+          done={done}
+          pendingJump={pendingJump}
+          side={landscape}
+          bottomInset={insets.bottom}
+          onPick={pickStep}
+          onConfirmJump={() => pendingJump !== null && goTo(pendingJump)}
+          onCancelJump={() => setPendingJump(null)}
+          onClose={() => {
+            setShowSteps(false);
+            setPendingJump(null);
+          }}
+        />
+      ) : null}
+
+      {handsFreePrompt ? (
+        <HandsFreePrompt
+          bottomInset={insets.bottom}
+          onTurnOn={() => {
+            setHandsFreePrompt(false);
+            onSettings({ askedHandsFree: true });
+            void V.enable().then((ok) => onSettings({ handsFree: ok }));
+          }}
+          onNotNow={() => {
+            setHandsFreePrompt(false);
+            onSettings({ askedHandsFree: true, handsFree: false });
+          }}
+        />
+      ) : null}
+    </View>
+  );
+}
+
+// -------------------------------------------------------------------------------------------------
+function TopBar({ title, onExit, onSteps }: { title: string; onExit: () => void; onSteps: () => void }) {
+  return (
+    <View style={s.topBar}>
+      <IconLabel icon="close" label="Exit" onPress={onExit} testID="cook-exit" />
+      <T v="supporting" numberOfLines={1} style={{ flex: 1, textAlign: 'center', fontSize: 15 }}>{title}</T>
+      <IconLabel icon="list" label="Steps" onPress={onSteps} testID="cook-steps" />
+    </View>
+  );
+}
+
+function IconLabel({ icon, label, onPress, testID }: { icon: 'close' | 'list'; label: string; onPress: () => void; testID?: string }) {
+  return (
+    <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={label} onPress={onPress} hitSlop={6} style={({ pressed }) => [s.iconLabel, pressed && { backgroundColor: color.surfaceMuted }]}>
+      <Icon name={icon} size={20} />
+      <T v="label" style={{ fontSize: 15 }}>{label}</T>
+    </Pressable>
+  );
+}
+
+/** P5 · Hands-free activation prompt — shown once at the start. "Not now" keeps Tap to speak. */
+function HandsFreePrompt({ onTurnOn, onNotNow, bottomInset }: { onTurnOn: () => void; onNotNow: () => void; bottomInset: number }) {
+  return (
+    <View style={[StyleSheet.absoluteFill, { justifyContent: 'flex-end' }]}>
+      <Pressable accessibilityLabel="Not now" onPress={onNotNow} style={[StyleSheet.absoluteFill, { backgroundColor: color.scrim }]} />
+      <SheetFrame style={{ paddingBottom: bottomInset + 20, gap: 14, maxWidth: 560, width: '100%', alignSelf: 'center' }}>
+        <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: color.primaryContainer, alignItems: 'center', justifyContent: 'center' }}>
+          <Icon name="mic" size={22} color={color.primary} />
+        </View>
+        <T v="display" accessibilityRole="header" style={{ fontSize: 28, lineHeight: 34 }}>Cook hands-free?</T>
+        <T v="body" style={{ color: color.textSecondary }}>Control your recipe with your voice, so your hands can stay on the pan. Say “Hey Cook”, then a command.</T>
+        <View style={s.privacy}>
+          <Icon name="lock" size={18} color={color.textSecondary} />
+          <T v="caption" style={{ flex: 1, fontFamily: 'Inter_500Medium', fontSize: 13, lineHeight: 18 }}>The mic listens only while hands-free is on. Turn it off any time.</T>
+        </View>
+        <Btn testID="handsfree-on" icon="mic" label="Turn on hands-free" onPress={onTurnOn} />
+        <Btn testID="handsfree-not-now" type="tertiary" label="Not now" onPress={onNotNow} />
+        <T v="caption" style={{ textAlign: 'center', fontFamily: 'Inter_400Regular' }}>“Not now” keeps Tap to speak. The phone asks for the microphone only after you turn hands-free on.</T>
+      </SheetFrame>
+    </View>
+  );
+}
+
+/** 16 · Completion — no confetti, points or streaks. */
+function Completion({ title, steps, done, minutes, insetTop, insetBottom, onFinish, onReturn }: { title: string; steps: number; done: number; minutes: number; insetTop: number; insetBottom: number; onFinish: () => void; onReturn: () => void }) {
+  return (
+    <View style={{ flex: 1, backgroundColor: color.background, paddingTop: insetTop + 16, paddingBottom: insetBottom + 16, paddingHorizontal: 16 }}>
+      <ProgressSegments total={steps} current={steps - 1} done={new Set(Array.from({ length: steps }, (_, i) => i))} />
+      <View style={{ marginTop: 40, gap: 16, maxWidth: 560 }}>
+        <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: color.primaryContainer, alignItems: 'center', justifyContent: 'center' }}>
+          <Icon name="check" size={24} color={color.primary} />
+        </View>
+        <View>
+          <T v="display" accessibilityRole="header" style={{ fontSize: 44, lineHeight: 50 }}>Done.</T>
+          <T v="supporting" style={{ fontSize: 15 }}>{title} complete</T>
+        </View>
+        <View style={s.stats}>
+          <View style={s.stat}>
+            <T v="section" style={{ fontFamily: 'Inter_700Bold', fontSize: 24, lineHeight: 30 }}>{Math.max(done, steps)} of {steps}</T>
+            <T v="caption">steps completed</T>
           </View>
-
-          <Card style={{ gap: 12, borderColor: phase === 'waiting' ? colors.tomato : colors.line, borderWidth: phase === 'waiting' ? 2 : 1 }}>
-            <Txt variant="stepText" testID="step-text">{step.text}</Txt>
-            {phase === 'playing' && prog ? (
-              <View style={{ gap: 6 }} accessibilityLabel={`Step progress ${Math.round(prog.frac * 100)} percent, ${Math.ceil(prog.remainingSec)} seconds left`}>
-                <View style={styles.barTrack}>
-                  <View style={[styles.barFill, { width: `${Math.round(prog.frac * 100)}%` }]} />
-                </View>
-                <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                  <Txt variant="caption">{formatTimer(prog.elapsedSec)} of {formatTimer(prog.totalSec)}</Txt>
-                  <Txt variant="caption" style={{ fontFamily: fonts.bold, color: colors.basil }}>{Math.ceil(prog.remainingSec)}s left</Txt>
-                </View>
-              </View>
-            ) : null}
-            {step.adapted ? (
-              <Banner tone="saffron" icon="shuffle" title="Adapted step">
-                {step.adapted.reason} Follow this text, not the video. Original: “{step.adapted.originalText}”
-              </Banner>
-            ) : null}
-            {!driven && !step.adapted && !videoUnavailable && !recipe.hasTiming ? <Txt variant="caption">This recipe has no video timestamps. Scrub the video yourself if you want to see this part.</Txt> : null}
-          </Card>
-
-          {stepTimers.map((spec) => (
-            <TimerCard key={spec.id} spec={spec} state={T.timers[spec.id]} now={T.now} onStart={() => T.start(spec.id)} onStop={() => T.stop(spec.id)} onRestart={() => T.restart(spec.id)} onAdd={(s) => T.add(spec.id, s)} />
-          ))}
-
-          {runningElsewhere.length ? (
-            <View style={{ gap: 8 }}>
-              <Txt variant="label">Also running</Txt>
-              {runningElsewhere.map((spec) => (
-                <MiniTimer key={spec.id} spec={spec} state={T.timers[spec.id]} now={T.now} onStop={() => T.stop(spec.id)} onAdd={() => T.add(spec.id, 60)} />
-              ))}
-            </View>
-          ) : null}
-
-          <Pressable accessibilityRole="button" onPress={() => setShowAll((v) => !v)} style={styles.allHead}>
-            <Txt variant="label">All steps</Txt>
-            <Icon name={showAll ? 'chevron-up' : 'chevron-down'} size={18} color={colors.inkSoft} />
-          </Pressable>
-          {showAll
-            ? steps.map((s, i) => (
-                <Pressable key={s.id} onPress={() => jumpTo(i)} accessibilityRole="button" accessibilityLabel={`Go to step ${i + 1}`} style={[styles.listRow, i === idx && { borderColor: colors.tomato }]}>
-                  <View style={[styles.num, (i < idx || completed.has(i)) && { backgroundColor: colors.basil }, i === idx && { backgroundColor: colors.tomato }]}>
-                    {i < idx || completed.has(i) ? <Icon name="check" size={13} color={colors.white} /> : <Txt variant="caption" style={{ color: i === idx ? colors.white : colors.inkSoft, fontFamily: fonts.bold }}>{i + 1}</Txt>}
-                  </View>
-                  <Txt variant="bodySoft" style={{ flex: 1 }} numberOfLines={2}>{s.text}</Txt>
-                  {s.adapted ? <Icon name="shuffle" size={14} color={colors.saffron} /> : null}
-                </Pressable>
-              ))
-            : null}
-        </ScrollView>
-
-        <View style={[styles.bottom, { paddingBottom: insets.bottom + 12 }]}>
-          {phase === 'ready' ? (
-            <Button testID="watch-step" label={`Watch step ${idx + 1}`} icon="play" onPress={playPart} disabled={!ready} />
-          ) : phase === 'playing' ? (
-            <View style={{ flexDirection: 'row', gap: 10 }}>
-              <Button label="Back 10s" icon="rotate-ccw" variant="secondary" style={{ flex: 1 }} onPress={() => player.current?.seekTo(backTarget(lastTime.current, step))} />
-              <Button testID="pause-resume" label={playing ? 'Pause' : 'Resume'} icon={playing ? 'pause' : 'play'} variant="secondary" style={{ flex: 1 }} onPress={() => (playing ? player.current?.pause() : player.current?.play())} />
-              <Button label="My turn" icon="skip-forward" style={{ flex: 1 }} onPress={() => { player.current?.pause(); player.current?.clearStop(); setPlaying(false); setPhase('waiting'); }} />
-            </View>
-          ) : (
-            <View style={{ gap: 8 }}>
-              <Button testID="next-step" label={isLast ? 'Done, finish' : 'Done, next step'} icon="check" variant="basil" onPress={next} />
-              {driven ? (
-                <View style={{ flexDirection: 'row', gap: 10 }}>
-                  <Button testID="replay-step" label="Replay step" icon="rotate-ccw" variant="secondary" style={{ flex: 1 }} onPress={playPart} disabled={!ready} />
-                  <Button testID="back-10" label="Back 10s" icon="skip-back" variant="secondary" style={{ flex: 1 }} onPress={rewindFromEnd} disabled={!ready} />
-                </View>
-              ) : canPeek ? (
-                <Button label="Peek at the original video" icon="eye" variant="ghost" small onPress={playPart} disabled={!ready} />
-              ) : null}
-            </View>
-          )}
+          <View style={[s.stat, { borderLeftWidth: 1, borderLeftColor: color.divider }]}>
+            <T v="section" style={{ fontFamily: 'Inter_700Bold', fontSize: 24, lineHeight: 30 }}>{minutes} min</T>
+            <T v="caption">cooking time</T>
+          </View>
         </View>
       </View>
-    </View>
-  );
-}
-
-function TimerCard({ spec, state, now, onStart, onStop, onRestart, onAdd }: { spec: TimerSpec; state: TimerState; now: number; onStart: () => void; onStop: () => void; onRestart: () => void; onAdd: (s: number) => void }) {
-  const rem = timerRemainingSec(state, now);
-  const running = state.status === 'running';
-  const done = state.status === 'done';
-  return (
-    <Card style={{ gap: 12, flexDirection: 'row', alignItems: 'center' }}>
-      <TimerRing remainingSec={rem} totalSec={state.totalSec} done={done} running={running} />
-      <View style={{ flex: 1, gap: 10 }}>
-        <View style={{ gap: 2 }}>
-          <Txt variant="label">Timer</Txt>
-          <Txt variant="body" style={{ fontFamily: fonts.bold }}>{spec.label}</Txt>
-          {state.status === 'idle' ? <Txt variant="caption">Start it when you've finished the step.</Txt> : null}
-          {done ? <Txt variant="caption" style={{ color: colors.basil }}>Time is up.</Txt> : null}
-        </View>
-        {state.status === 'idle' ? (
-          <Button testID={`timer-start-${spec.id}`} label="Start timer" icon="play" small onPress={onStart} />
-        ) : (
-          <View style={styles.timerBtns}>
-            {running ? <Button label="Stop" icon="square" small variant="danger" onPress={onStop} /> : null}
-            {state.status === 'stopped' ? <Button label="Resume" icon="play" small onPress={onStart} /> : null}
-            <Button label="Restart" icon="rotate-ccw" small variant="secondary" onPress={onRestart} />
-            <Button label="+1 min" small variant="secondary" onPress={() => onAdd(60)} />
-            <Button label="+5 min" small variant="secondary" onPress={() => onAdd(300)} />
-          </View>
-        )}
+      <View style={{ flex: 1 }} />
+      <View style={{ gap: 10, maxWidth: 560, width: '100%', alignSelf: 'center' }}>
+        <Btn testID="finish-cooking" label="Finish Cooking" onPress={onFinish} />
+        <Btn testID="return-to-youtube" type="secondary" icon="arrow_back" label="Return to YouTube" onPress={onReturn} />
       </View>
-    </Card>
-  );
-}
-
-function MiniTimer({ spec, state, now, onStop, onAdd }: { spec: TimerSpec; state: TimerState; now: number; onStop: () => void; onAdd: () => void }) {
-  const rem = timerRemainingSec(state, now);
-  const done = state.status === 'done';
-  return (
-    <View style={[styles.mini, done && { backgroundColor: colors.basilTint, borderColor: colors.basil }]}>
-      <TimerRing remainingSec={rem} totalSec={state.totalSec} size={52} done={done} running />
-      <Txt variant="body" style={{ flex: 1, fontFamily: fonts.medium }} numberOfLines={1}>{spec.label}</Txt>
-      <Button label="+1" small variant="secondary" onPress={onAdd} />
-      {!done ? <Button label="Stop" small variant="danger" onPress={onStop} /> : null}
     </View>
   );
 }
 
-const styles = StyleSheet.create({
-  videoWrap: { backgroundColor: colors.night },
-  topBar: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 6, height: 48 },
-  noVideo: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 10, padding: 20, backgroundColor: colors.night },
-  progressRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  segments: { flexDirection: 'row', gap: 3 },
-  segment: { flex: 1, height: 6, borderRadius: 3, backgroundColor: colors.line },
-  allHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 8 },
-  listRow: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.card, borderRadius: radius.md, padding: 12, borderWidth: 1, borderColor: colors.line },
-  num: { width: 24, height: 24, borderRadius: 12, backgroundColor: colors.line, alignItems: 'center', justifyContent: 'center' },
-  bottom: { paddingHorizontal: 20, paddingTop: 14, backgroundColor: colors.card, borderTopLeftRadius: 24, borderTopRightRadius: 24, borderTopWidth: 1, borderColor: colors.line, elevation: 12, shadowColor: '#5A3E1B', shadowOpacity: 0.12, shadowRadius: 16, shadowOffset: { width: 0, height: -4 } },
-  barTrack: { height: 8, borderRadius: 4, backgroundColor: colors.line, overflow: 'hidden' },
-  barFill: { height: 8, borderRadius: 4, backgroundColor: colors.basil },
-  timerBtns: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  mini: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.card, borderRadius: radius.md, padding: 10, borderWidth: 1, borderColor: colors.line },
-  doneWrap: { flex: 1, backgroundColor: colors.bg, alignItems: 'center', gap: 14, paddingHorizontal: 22 },
-  doneBubble: { width: 84, height: 84, borderRadius: 42, backgroundColor: colors.basil, alignItems: 'center', justifyContent: 'center', marginBottom: 6 },
+const s = StyleSheet.create({
+  topBar: { height: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  iconLabel: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 48, minWidth: 64, paddingHorizontal: 6, borderRadius: radius.button },
+  hiddenPlayer: { position: 'absolute', left: -10000, top: 0, width: 160, height: 90, opacity: 0 },
+  privacy: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: color.surfaceMuted, borderRadius: 12, padding: 14 },
+  stats: { flexDirection: 'row', backgroundColor: color.surface, borderRadius: radius.card, borderWidth: 1, borderColor: color.divider },
+  stat: { flex: 1, padding: 16, gap: 2 },
 });
