@@ -1,7 +1,7 @@
 # Backend setup (accounts, plans, AI)
 
 Cookalong's backend is a free-tier **Supabase** project called **Sous Chef**
-(`irasrtrxebkanyfcvevj`, region ap-northeast-1). Almost everything is already built and tested:
+(`omuodaumxaemueskrqxo`, region ap-south-1, Parthiv's test project; the original was `irasrtrxebkanyfcvevj`). Almost everything is already built and tested:
 
 | Piece | Where | Status |
 |---|---|---|

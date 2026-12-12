@@ -31,7 +31,7 @@ and `cookalong://**`.
    External, app name, your email. Under **Audience / Publishing status** press **Publish app** (if you leave it in
    "Testing", only 100 hand-picked people can sign in). The basic sign-in scopes need no Google review.
 2. **Credentials → Create credentials → OAuth client ID → Web application.** Under *Authorised redirect URIs* add
-   `https://irasrtrxebkanyfcvevj.supabase.co/auth/v1/callback`. Copy the Client ID and Client secret.
+   `https://omuodaumxaemueskrqxo.supabase.co/auth/v1/callback`. Copy the Client ID and Client secret.
 3. Supabase → Authentication → Sign In / Providers → **Google** → turn on, paste both → Save.
 
 **c) Email sign-in.** Same page → **Email** is on by default. Supabase's built-in mailer only sends a handful of emails
@@ -47,12 +47,12 @@ Recommended before you share widely: **Authentication → Attack Protection → 
    It only adds things and is safe to run twice.
 2. Deploy the new function. Either:
    - Dashboard: **Edge Functions → ai → Code** → replace everything with `supabase/functions/ai/index.ts` → **Deploy**; or
-   - Terminal: `npx supabase login` then `npx supabase functions deploy ai --project-ref irasrtrxebkanyfcvevj`
+   - Terminal: `npx supabase login` then `npx supabase functions deploy ai --project-ref omuodaumxaemueskrqxo`
 3. **Check:** create a test account in the app (or Supabase → Authentication → Users), set `SMOKE_EMAIL` and `SMOKE_PASSWORD`, then `npm run smoke` → four PASS lines (sign-in, free plan, migration, AI call + cache hit).
 
 ## 5. Publish the website (5 min)
 GitHub repo → **Settings → Pages** → *Deploy from a branch* → `master` / `/docs` → Save.
-After a minute https://synical117.github.io/Cookalong-collab/ shows the landing page and `privacy.html`.
+After a minute https://parthiv-ux.github.io/cookalong/ shows the landing page and `privacy.html`.
 - Put a real contact email in `docs/privacy.html` (search for "add contact email") and `src/config.ts` → `SUPPORT_EMAIL`.
 - If the repo or name changes, update `SITE_URL` in `src/config.ts` and the download link in `docs/index.html`.
 
