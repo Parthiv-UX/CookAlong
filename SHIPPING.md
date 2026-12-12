@@ -3,7 +3,7 @@
 Everything here is free. About 45 minutes the first time. Each step says how to check it worked.
 Why each step matters is in `LAUNCH.md`.
 
-> Status found on 12 Dec 2026 (tested live): guest sign-in **off**, AI function deployed but
+> Status found on 12 Dec 2026 (tested live): anonymous sign-in **off** (stays off), AI function deployed but
 > **`GEMINI_API_KEY` not set** → today no new user can make a recipe. Steps 1–4 fix that.
 
 ## 1. Get a free Gemini API key (5 min)
@@ -20,10 +20,27 @@ Supabase dashboard → project **Sous Chef** → **Edge Functions → Secrets** 
 | `GEMINI_API_KEY` | the key from step 1 |
 | `GEMINI_MODELS` | *(optional)* `gemini-3.5-flash-lite,gemini-3.8-flash,gemini-4-hydrogen` |
 
-## 3. Turn on guest sessions (1 min)
-**Authentication → Sign In / Providers → Allow anonymous sign-ins: ON.**
-Recommended before you share widely: **Authentication → Attack Protection → CAPTCHA** (Cloudflare
-Turnstile is free), then pass the token in `App.tsx` → `signInAnonymously({ options: { captchaToken } })`.
+## 3. Set up sign-in (about 20 min, once)
+The app asks everyone to sign in once, with Google or email. Leave **Allow anonymous sign-ins OFF**.
+
+**a) Redirect addresses.** Authentication → URL Configuration → Redirect URLs → add `cookalong://auth-callback`
+and `cookalong://**`.
+
+**b) Google sign-in (free, recommended as the main way in).**
+1. Google Cloud Console (console.cloud.google.com) → create a project → **APIs & Services → OAuth consent screen**:
+   External, app name, your email. Under **Audience / Publishing status** press **Publish app** (if you leave it in
+   "Testing", only 100 hand-picked people can sign in). The basic sign-in scopes need no Google review.
+2. **Credentials → Create credentials → OAuth client ID → Web application.** Under *Authorised redirect URIs* add
+   `https://irasrtrxebkanyfcvevj.supabase.co/auth/v1/callback`. Copy the Client ID and Client secret.
+3. Supabase → Authentication → Sign In / Providers → **Google** → turn on, paste both → Save.
+
+**c) Email sign-in.** Same page → **Email** is on by default. Supabase's built-in mailer only sends a handful of emails
+an hour, so for now turn **Confirm email OFF** (otherwise sign-up stalls after a few people). Later, add a free SMTP
+sender (for example Resend or Brevo) under Project Settings → Auth → SMTP and turn it back ON.
+
+**d) Phone sign-in stays OFF** (text messages cost money).
+
+Recommended before you share widely: **Authentication → Attack Protection → CAPTCHA** (Cloudflare Turnstile is free).
 
 ## 4. Update the database and the AI function (10 min)
 1. **SQL Editor → New query** → paste all of `supabase/migrations/20261212_cooking_assist.sql` → **Run**.
@@ -31,7 +48,7 @@ Turnstile is free), then pass the token in `App.tsx` → `signInAnonymously({ op
 2. Deploy the new function. Either:
    - Dashboard: **Edge Functions → ai → Code** → replace everything with `supabase/functions/ai/index.ts` → **Deploy**; or
    - Terminal: `npx supabase login` then `npx supabase functions deploy ai --project-ref irasrtrxebkanyfcvevj`
-3. **Check:** `npm run smoke` → four PASS lines (guest sign-in, free plan, migration, AI call + cache hit).
+3. **Check:** create a test account in the app (or Supabase → Authentication → Users), set `SMOKE_EMAIL` and `SMOKE_PASSWORD`, then `npm run smoke` → four PASS lines (sign-in, free plan, migration, AI call + cache hit).
 
 ## 5. Publish the website (5 min)
 GitHub repo → **Settings → Pages** → *Deploy from a branch* → `master` / `/docs` → Save.

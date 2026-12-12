@@ -29,34 +29,12 @@ cookalong://auth-callback
 cookalong://**
 ```
 
-## 3. Turn on guest sessions  (required since the Cooking Assist redesign)
+## 3. Sign-in (one time per person)
 
-Cooking Assist has **no login** in the cooking flow. When someone opens the app it silently starts an
-*anonymous* Supabase session, so the shared AI and its daily fair-use limit still work per person.
-
-- Authentication -> Sign In / Providers -> **Allow anonymous sign-ins: ON**.
-- Nothing else changes: anonymous users are real rows in `auth.users`, so the `on_auth_user_created` trigger gives them a
-  free profile and `consume_ai_quota` limits them like any free user.
-- Abuse note: anyone can create new guest sessions, so the per-user limit alone can be bypassed. `GLOBAL_DAILY_CAP`
-  (section 1) still protects the Gemini quota. Before a public launch, add a CAPTCHA (Authentication -> Attack Protection,
-  Cloudflare Turnstile is free) and pass the token to `signInAnonymously` in `App.tsx`.
-- If this toggle is off, the app still opens and cooks saved recipes; new videos fail with "Please sign in again" until
-  someone signs in from Settings.
-
-## 3b. Choose the optional sign-in methods  (Authentication -> Sign In / Providers)
-
-Signing in is optional and only reachable from Settings (for Plus and syncing recipes across phones).
-
-- **Email + password:** on by default. Two things to know:
-  - Supabase's built-in email sender is tightly rate-limited and is meant for testing. For real users, set up a custom SMTP
-    sender (Authentication -> Emails -> SMTP Settings). Free options exist (for example Resend or Brevo).
-  - "Confirm email" decides whether people must click a link before they can sign in. Keep it on once SMTP works.
-- **Google:** create an OAuth client in Google Cloud Console (type *Web application*), add this **Authorized redirect URI**:
-  `https://irasrtrxebkanyfcvevj.supabase.co/auth/v1/callback`, then paste the Client ID and Secret into
-  Authentication -> Providers -> Google. Free.
-- **Phone + OTP:** needs an SMS provider (Twilio, MessageBird, Vonage...) entered under Authentication -> Providers -> Phone.
-  **SMS is not free** (roughly Rs 0.5 to 6 per message depending on provider and route), and India requires DLT registration
-  for business SMS. Until this is configured the Phone tab shows "Phone sign-in is not switched on yet".
+Cooking Assist asks for a **one-time sign-in** (Google or email). The account is what ties the daily recipe allowance,
+Plus and cloud recipes to a person, so reinstalling or clearing app data does not reset anything.
+Leave **Allow anonymous sign-ins OFF**. Setup steps (Google client, redirect URLs, email) are in SHIPPING.md §3.
+Phone/SMS sign-in is not offered because text messages cost money.
 
 ## 4. Make someone a Plus user (until payments are connected)
 

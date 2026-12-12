@@ -29,7 +29,7 @@ timer maths, AI proxy, payments backend).
 
 | Removed / replaced | Design reason |
 | --- | --- |
-| **Sign-in wall** before anything works | Case study: "no feed, login, or chatbot". Replaced by a silent *anonymous* session (see §5). Sign-in is optional, in Settings. |
+| **Sign-in wall** before anything works | Case study: "no feed, login, or chatbot". Reinstated on your later decision as a **single** one-time screen (see §5); it is not a wall in front of cooking, only a first-run step. |
 | **Checklist screen** (tick ingredients before cooking) | Your 03b frame: "No review gate. Start cooking expands straight into Cooking Mode." Swaps moved into the per-ingredient **Swap** button (v2 change from testing). |
 | **Processing screen** + **Error screen** | Your 02 → 03a → 03b is *one sheet that updates in place*. Errors now appear in that same sheet. |
 | **Home as a recipe library** with plan meter | "Cooking Assist is never a destination." Home is now a short explainer of the Share flow with a paste fallback; recent recipes are a small secondary list. |
@@ -75,9 +75,7 @@ Nothing breaks if a field is missing.
 
 ## 5. Decisions you should know about
 
-1. **No login → anonymous Supabase session.** The app quietly creates a guest session so his shared AI and
-   per-person daily limit keep working. **One dashboard toggle is needed** (SETUP.md §3). Before a public
-   launch, add a CAPTCHA, because guests can be re-created.
+1. **One-time sign-in (overrides the "no login" wording).** You decided that a sign-in is needed so paying customers keep what they paid for and so clearing app data does not reset the free allowance. The sign-in is a single screen (Google or email), shown once; the session then stays on the phone. A share from YouTube waits until sign-in is done, then opens.
 2. **"Hey Cook" wake phrase.** Your section 06 note says "No wake word", but your Design System voice flow and
    the case study say "Hey Cook" with an 8 s follow-up window. I followed the Design System, the newer source.
    Without hands-free, **Tap to speak** listens for one command with no wake word.
@@ -129,7 +127,7 @@ placeholders.
 ## 8. Suggested next steps
 
 1. Build an APK (`npm run build:apk`) and run your usability script again on a phone, especially the voice hit rate.
-2. Toggle anonymous sign-ins in Supabase (SETUP.md §3).
+2. Set up Google and email sign-in in Supabase (SHIPPING.md §3).
 3. Decide on the translucent sheet after testing it (§5.5). The cleaner version is a separate translucent
    Activity used only for the share intent.
-4. Add a real chime sound and a CAPTCHA for guest sessions.
+4. Add a real chime sound and a CAPTCHA on sign-up.

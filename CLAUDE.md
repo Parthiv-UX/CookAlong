@@ -14,7 +14,7 @@ The product design is Parthiv's **Cooking Assist** (Figma file "Inclusive Design
 case study: https://parthiv-ux.github.io/cooking-assist.html). Where this guide or older code disagrees with the design, **the design wins**.
 See `DESIGN_IMPLEMENTATION.md` for how each Figma section maps to code.
 
-- Never a destination: share target → half-height sheet → Cooking Mode → "Done." → back to the source. No feed, no login, no chatbot.
+- Never a destination: share target → half-height sheet → Cooking Mode → "Done." → back to the source. No feed, no chatbot. One one-time sign-in screen on first run, then never again.
 - Tokens live in `src/theme.ts` (copied from Figma variables); components in `src/components/ds.tsx` mirror Figma component sets.
 - Every step has a kind (measure / watch / wait) that picks its layout; quantities 20 px bold; controls 64 px; targets ≥ 44 px.
 - Never colour alone: every state is icon + word. Voice ≈ touch: every voice command has a button. Mic state always visible.

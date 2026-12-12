@@ -63,6 +63,7 @@ function Root() {
   const [route, setRoute] = useState<Route>({ name: 'home' });
   const [stages, setStages] = useState<StageMap>(BLANK);
   const [session, setSession] = useState<Session | null>(null);
+  const [authReady, setAuthReady] = useState(false);
   const [recovery, setRecovery] = useState(false);
   const [status, setStatus] = useState<AccountStatus>(DEFAULT_STATUS);
   const abort = useRef<AbortController | null>(null);
@@ -76,12 +77,15 @@ function Root() {
   statusRef.current = status;
   const recipesRef = useRef(recipes);
   recipesRef.current = recipes;
-  const anonymous = !session || !!session.user.is_anonymous;
+  // One-time sign-in: only a real account counts. (A leftover guest session from an early test build is treated as signed out.)
+  const signedIn = !!session && !session.user.is_anonymous;
+  const anonymous = !signedIn;
   const anonymousRef = useRef(anonymous);
   anonymousRef.current = anonymous;
 
-  // ---- boot. No login: if nobody is signed in, start a silent anonymous session so the shared AI
-  // (and its fair-use limits) works with zero setup. Real sign-in is optional, from Settings.
+  // ---- boot. Sign in once (Google or email); Supabase keeps the session on the phone, so the next launch
+  // goes straight to Home. Signing in is what ties Plus, the daily limit and cloud recipes to a person
+  // instead of to an install that can be wiped.
   useEffect(() => {
     setAccessTokenProvider(async () => (await supabase.auth.getSession()).data.session?.access_token ?? null);
     (async () => {
@@ -90,12 +94,9 @@ function Root() {
       setRecipes(r);
       setStatus(st);
       setLoaded(true);
-      const { data } = await supabase.auth.getSession();
-      if (data.session) setSession(data.session);
-      else {
-        const { data: anon } = await supabase.auth.signInAnonymously().catch(() => ({ data: { session: null } }));
-        setSession(anon.session ?? null);
-      }
+      const { data } = await supabase.auth.getSession().catch(() => ({ data: { session: null } }));
+      setSession(data.session ?? null);
+      setAuthReady(true);
     })();
     const { data: sub } = supabase.auth.onAuthStateChange((event, next) => {
       setSession(next);
@@ -103,8 +104,7 @@ function Root() {
       if (event === 'SIGNED_OUT') {
         setStatus(DEFAULT_STATUS);
         void clearStatus();
-        // Back to a guest session so the app keeps working.
-        void supabase.auth.signInAnonymously().catch(() => {});
+        setRoute({ name: 'home' });
       }
     });
     return () => sub.subscription.unsubscribe();
@@ -209,13 +209,14 @@ function Root() {
     [prepare],
   );
 
-  // Something was shared to the app (YouTube → Share → Cooking Assist). No sign-in needed.
+  // Something was shared to the app (YouTube → Share → Cooking Assist). If nobody is signed in yet, it waits
+  // here and opens the moment they finish signing in.
   useEffect(() => {
-    if (!hasShareIntent || !loaded) return;
+    if (!hasShareIntent || !loaded || !signedIn) return;
     const text = shareIntent?.webUrl ?? shareIntent?.text ?? '';
     resetShareIntent();
     if (text) openLink(text, true);
-  }, [hasShareIntent, loaded, shareIntent, resetShareIntent, openLink]);
+  }, [hasShareIntent, loaded, signedIn, shareIntent, resetShareIntent, openLink]);
 
   // Android back button.
   useEffect(() => {
@@ -251,7 +252,7 @@ function Root() {
     if (route.name === 'account' && session && !anonymous) setRoute({ name: 'settings' });
   }, [route.name, session, anonymous]);
 
-  if (!fontsLoaded || !loaded) {
+  if (!fontsLoaded || !loaded || !authReady) {
     return (
       <View style={{ flex: 1, backgroundColor: color.background, alignItems: 'center', justifyContent: 'center' }}>
         <ActivityIndicator color={color.primary} />
@@ -264,6 +265,15 @@ function Root() {
       <View style={{ flex: 1, backgroundColor: color.background }}>
         <StatusBar style="dark" />
         <NewPasswordScreen onDone={() => setRecovery(false)} />
+      </View>
+    );
+  }
+
+  if (!signedIn) {
+    return (
+      <View style={{ flex: 1, backgroundColor: color.background }}>
+        <StatusBar style="dark" />
+        <AuthScreen />
       </View>
     );
   }
@@ -344,7 +354,7 @@ function Root() {
           }}
           onBack={() => setRoute({ name: 'home' })}
           onClearRecipes={clearAll}
-          account={{ label: anonymous ? 'No account — none needed' : session?.user.email || session?.user.phone || 'Signed in' }}
+          account={{ label: session?.user.email || session?.user.phone || 'Signed in' }}
           anonymous={anonymous}
           onSignIn={() => setRoute({ name: 'account' })}
           status={status}

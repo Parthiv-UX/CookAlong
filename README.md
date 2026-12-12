@@ -4,7 +4,7 @@ A hands-free way to cook along with a YouTube recipe video, one step at a time. 
 
 Paste a link (or tap **Share → Cookalong** in YouTube). Cookalong reads the recipe, then plays the video one step at a time and **pauses when it is your turn to cook**. Tap *Done* to move on. Waiting steps get timers you can start, extend, stop and restart. Before you begin, tick off the ingredients you have, and it suggests workarounds for what is missing.
 
-Android only. Free and open source (MIT). No account needed, no ads.
+Android only. Free and open source (MIT). Sign in once with Google or email. No ads.
 
 ## What it does
 

@@ -3,10 +3,9 @@ import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Banner, Button, Card, Icon, Txt } from '../components/ui';
 import { colors, fonts, radius } from '../theme';
-import { checkPassword, friendlyAuthError, isEmail, normalizePhone } from '../lib/authHelpers';
-import { sendPasswordReset, sendPhoneCode, setNewPassword, signInWithEmail, signInWithGoogle, signUpWithEmail, verifyPhoneCode } from '../lib/auth';
+import { checkPassword, friendlyAuthError, isEmail } from '../lib/authHelpers';
+import { sendPasswordReset, setNewPassword, signInWithEmail, signInWithGoogle, signUpWithEmail } from '../lib/auth';
 
-type Method = 'email' | 'phone';
 type Note = { tone: 'tomato' | 'basil'; text: string } | null;
 
 function Field(props: React.ComponentProps<typeof TextInput> & { icon: string; right?: React.ReactNode }) {
@@ -32,14 +31,10 @@ function Shell({ children }: { children: React.ReactNode }) {
 }
 
 export function AuthScreen() {
-  const [method, setMethod] = useState<Method>('email');
   const [mode, setMode] = useState<'in' | 'up'>('in');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPw, setShowPw] = useState(false);
-  const [phone, setPhone] = useState('');
-  const [code, setCode] = useState('');
-  const [sentTo, setSentTo] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [note, setNote] = useState<Note>(null);
 
@@ -80,29 +75,6 @@ export function AuthScreen() {
     setNote({ tone: 'basil', text: 'We sent a reset link to your email. Open it on this phone.' });
   };
 
-  const sendCode = async () => {
-    setNote(null);
-    const e164 = normalizePhone(phone);
-    if (!e164) return setNote({ tone: 'tomato', text: 'Enter a valid mobile number, for example 98765 43210.' });
-    setBusy('code');
-    const r = await sendPhoneCode(e164);
-    setBusy(null);
-    if (!r.ok) return fail(r.error);
-    setSentTo(e164);
-    setCode('');
-    setNote({ tone: 'basil', text: `We sent a 6-digit code to ${e164}.` });
-  };
-
-  const verify = async () => {
-    setNote(null);
-    if (!sentTo) return;
-    if (code.trim().length < 4) return setNote({ tone: 'tomato', text: 'Enter the code from the text message.' });
-    setBusy('verify');
-    const r = await verifyPhoneCode(sentTo, code);
-    setBusy(null);
-    if (!r.ok) fail(r.error);
-  };
-
   return (
     <Shell>
       <View style={{ alignItems: 'center', gap: 10, marginBottom: 4 }}>
@@ -110,7 +82,7 @@ export function AuthScreen() {
           <Icon name="play" size={26} color={colors.white} />
         </View>
         <Txt variant="hero" style={{ textAlign: 'center' }}>Cook along with{'\n'}any recipe video</Txt>
-        <Txt variant="bodySoft" style={{ textAlign: 'center' }}>Sign in to get recipes from YouTube, and keep them safe.</Txt>
+        <Txt variant="bodySoft" style={{ textAlign: 'center' }}>Sign in once to turn YouTube recipes into step-by-step cooking.</Txt>
       </View>
 
       <Button testID="google" label="Continue with Google" icon="globe" variant="secondary" loading={busy === 'google'} onPress={google} />
@@ -121,18 +93,8 @@ export function AuthScreen() {
         <View style={styles.line} />
       </View>
 
-      <View style={styles.segment}>
-        {(['email', 'phone'] as Method[]).map((m) => (
-          <Pressable key={m} onPress={() => { setMethod(m); setNote(null); }} accessibilityRole="tab" accessibilityState={{ selected: method === m }} style={[styles.segBtn, method === m && styles.segOn]}>
-            <Icon name={m === 'email' ? 'mail' : 'smartphone'} size={16} color={method === m ? colors.white : colors.inkSoft} />
-            <Txt variant="body" style={{ fontFamily: fonts.bold, fontSize: 14, color: method === m ? colors.white : colors.inkSoft }}>{m === 'email' ? 'Email' : 'Phone'}</Txt>
-          </Pressable>
-        ))}
-      </View>
-
       <Card style={{ gap: 12 }}>
-        {method === 'email' ? (
-          <>
+        <>
             <Field testID="email" icon="mail" placeholder="Email" value={email} onChangeText={setEmail} keyboardType="email-address" autoComplete="email" />
             <Field
               testID="password"
@@ -154,29 +116,11 @@ export function AuthScreen() {
               <Button label={mode === 'up' ? 'I already have an account' : 'New here? Create account'} variant="ghost" small onPress={() => { setMode(mode === 'up' ? 'in' : 'up'); setNote(null); }} />
               {mode === 'in' ? <Button label="Forgot password?" variant="ghost" small loading={busy === 'reset'} onPress={forgot} /> : null}
             </View>
-          </>
-        ) : !sentTo ? (
-          <>
-            <Field testID="phone" icon="smartphone" placeholder="Mobile number (+91 for India)" value={phone} onChangeText={setPhone} keyboardType="phone-pad" autoComplete="tel" />
-            {note ? <Banner tone={note.tone} icon={note.tone === 'basil' ? 'check-circle' : 'alert-circle'}>{note.text}</Banner> : null}
-            <Button testID="send-code" label="Text me a code" icon="send" loading={busy === 'code'} onPress={sendCode} />
-            <Txt variant="caption">We will text you a one-time code. Message and data rates may apply.</Txt>
-          </>
-        ) : (
-          <>
-            <Field testID="otp" icon="key" placeholder="6-digit code" value={code} onChangeText={setCode} keyboardType="number-pad" maxLength={8} autoComplete="sms-otp" />
-            {note ? <Banner tone={note.tone} icon={note.tone === 'basil' ? 'check-circle' : 'alert-circle'}>{note.text}</Banner> : null}
-            <Button testID="verify-code" label="Verify and continue" loading={busy === 'verify'} onPress={verify} />
-            <View style={styles.rowBetween}>
-              <Button label="Change number" variant="ghost" small onPress={() => { setSentTo(null); setNote(null); }} />
-              <Button label="Send a new code" variant="ghost" small loading={busy === 'code'} onPress={sendCode} />
-            </View>
-          </>
-        )}
+        </>
       </Card>
 
       <Txt variant="caption" style={{ textAlign: 'center', color: colors.inkFaint }}>
-        Your recipes stay on your phone. Plus users can also keep them in the cloud.
+        You sign in once. Your recipes stay on your phone; Plus can also keep them in the cloud.
       </Txt>
     </Shell>
   );

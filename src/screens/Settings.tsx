@@ -15,7 +15,7 @@ type Props = {
   onBack: () => void;
   onClearRecipes: () => Promise<void>;
   account: { label: string };
-  /** Guest session (no login). Sign-in is optional and only lives here. */
+  /** True only for a leftover guest session; the app shows the sign-in screen before Settings in that case. */
   anonymous: boolean;
   onSignIn: () => void;
   status: AccountStatus;
@@ -74,8 +74,8 @@ export function SettingsScreen({ settings, onSave, onBack, onClearRecipes, accou
           )}
           {anonymous ? (
             <>
-              <Txt variant="caption">Cooking Assist works without an account. Sign in only if you want Plus or your recipes on several phones.</Txt>
-              <Button label="Sign in (optional)" icon="log-in" variant="secondary" small onPress={onSignIn} testID="sign-in" />
+              <Txt variant="caption">Sign in to keep your daily recipes and Plus.</Txt>
+              <Button label="Sign in" icon="log-in" variant="secondary" small onPress={onSignIn} testID="sign-in" />
             </>
           ) : (
           <View style={{ flexDirection: 'row', gap: 10 }}>
@@ -148,7 +148,7 @@ export function SettingsScreen({ settings, onSave, onBack, onClearRecipes, accou
         </Card>
 
         <Banner tone="basil" icon="lock" title="What is sent where">
-          No account is needed: the app uses an anonymous guest ID. When you add a video, its public captions (or its link) go through Cooking Assist's server to Google's Gemini AI, and the finished recipe is kept so the next cook of that video gets it instantly. On Google's free AI plan Google may use that text to improve its products. Your voice is understood by your phone's own speech service and never sent to us; the microphone is on only while Hands-free is on. Keys you add stay in this phone's secure storage.
+          You sign in once with Google or email, so your daily allowance and Plus stay with you if you reinstall. When you add a video, its public captions (or its link) go through Cooking Assist's server to Google's Gemini AI, and the finished recipe is kept so the next cook of that video gets it instantly. On Google's free AI plan Google may use that text to improve its products. Your voice is understood by your phone's own speech service and never sent to us; the microphone is on only while Hands-free is on. Keys you add stay in this phone's secure storage.
         </Banner>
         <View style={{ flexDirection: 'row', gap: 10 }}>
           <Button label="Privacy policy" icon="file-text" variant="secondary" small style={{ flex: 1 }} onPress={() => void Linking.openURL(PRIVACY_URL)} testID="open-privacy" />

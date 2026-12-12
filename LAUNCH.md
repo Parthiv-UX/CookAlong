@@ -24,7 +24,7 @@ infrastructure. So capacity is **Gemini free requests per day ÷ (1 − cache hi
 | Model choice | **Changed** | His backend used `gemini-4-hydrogen`, reported at **20 requests/day per project***. That was the whole app's ceiling | — | Flash-Lite first: 25× the daily capacity |
 | Shared recipe cache | **New** | Deno tests (2nd identical request = no Gemini call, no quota) + SQL tests in Postgres (PGlite) | 0 % hits (everyone cooks different videos) → 540 recipes/day | Popular videos are made once. At a 50 % hit rate ≈ 1,080 recipe opens/day. DB space for ~40,000 cached recipes on the free 500 MB |
 | Videos without captions | **Now for everyone** (was Plus-only, so free users hit a wall) | SQL tests: 1/day free, 10/day Plus, global cap 40/day | 0 left today → clear "used today's free video read" message, captioned videos still work | Google allows ~8 h of YouTube video per day on the free tier ≈ 40–48 ten-minute videos |
-| Guest sign-in (no login) | **Off on the live project; needs SHIPPING step 3** | Live test: `anonymous_provider_disabled` | Someone scripts thousands of guests to drain the quota → global caps stop it (add CAPTCHA before wide sharing) | 50,000 monthly active users on Supabase free |
+| One-time sign-in (Google / email) | **Needs SHIPPING step 3 (Google client, redirect URLs)** | Anonymous sign-in is off on the live project, which is now the intended state | Throwaway emails make extra accounts → global caps stop quota drain; keep Google as the main way in, add CAPTCHA and SMTP confirm before wide sharing | 50,000 monthly active users on Supabase free; Google sign-in costs nothing |
 | Edge function invocations | Fine | Supabase free: 500,000/month | — | ≈ 16,000/day |
 | Supabase pause | **Risk** | Supabase pauses free projects after 7 days with no activity | A quiet week → app offline until someone presses Restore | Never pauses while people use it |
 | Cooking Mode, timers, step layouts | Works | 42 app tests, typecheck, full click-through in portrait and landscape | — | Runs on the phone; no server |
@@ -88,7 +88,7 @@ personal account, and when GST registration applies. Keep the "No automatic rene
 - [ ] Repo public (or a public releases repo), Pages on, signing secrets set, tag `v0.3.0`
 - [ ] Two-phone test (SHIPPING step 8), especially voice in a noisy kitchen
 - [ ] Replace the landing-page screenshots with real phone screenshots (video visible)
-- [ ] CAPTCHA on guest sign-in before posting publicly
+- [ ] CAPTCHA on sign-up, and email confirmation through a free SMTP sender, before posting publicly
 - [ ] Weekly `select public.launch_stats();`
 - [ ] Pick the final name (then update `app.json` name, `SITE_URL`, landing page, privacy page)
 

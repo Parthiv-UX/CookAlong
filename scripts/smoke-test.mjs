@@ -1,22 +1,25 @@
 // Live check of the real backend, after the SHIPPING.md steps. Run:  node scripts/smoke-test.mjs
-// Uses 1 guest account and at most 1 AI call (the second call must come from the shared cache).
+// Signs in with ONE test account you create yourself (SMOKE_EMAIL / SMOKE_PASSWORD) and makes at most 1 AI call
+// (the second call must come from the shared cache). Create the account in the app or in Supabase → Authentication → Users.
 import { SUPABASE_PUBLISHABLE_KEY as K, SUPABASE_URL as U } from './smoke-config.mjs';
 
 const say = (ok, what, extra = '') => console.log(`${ok ? 'PASS' : 'FAIL'}  ${what}${extra ? '  — ' + extra : ''}`);
 let failed = 0;
 const check = (ok, what, extra) => { say(ok, what, extra); if (!ok) failed++; };
 
-// 1. Guest sign-in (Authentication → "Allow anonymous sign-ins")
-const a = await fetch(`${U}/auth/v1/signup`, { method: 'POST', headers: { apikey: K, 'Content-Type': 'application/json' }, body: '{}' });
+// 1. Sign-in with the test account
+const { SMOKE_EMAIL: em, SMOKE_PASSWORD: pw } = process.env;
+if (!em || !pw) { console.log('Set SMOKE_EMAIL and SMOKE_PASSWORD to a test account first (PowerShell: $env:SMOKE_EMAIL="you@example.com"; $env:SMOKE_PASSWORD="..."; npm run smoke).'); process.exit(1); }
+const a = await fetch(`${U}/auth/v1/token?grant_type=password`, { method: 'POST', headers: { apikey: K, 'Content-Type': 'application/json' }, body: JSON.stringify({ email: em, password: pw }) });
 const aj = await a.json();
-check(a.ok && aj.access_token, 'guest sign-in works', a.ok ? '' : aj.msg ?? JSON.stringify(aj));
+check(a.ok && aj.access_token, 'sign-in works', a.ok ? '' : aj.msg ?? aj.error_description ?? JSON.stringify(aj));
 if (!aj.access_token) process.exit(1);
 const auth = { apikey: K, Authorization: `Bearer ${aj.access_token}`, 'Content-Type': 'application/json' };
 
-// 2. Guest has a profile and limits (trigger + get_my_status)
+// 2. The account has a profile and limits (trigger + get_my_status)
 const s = await fetch(`${U}/rest/v1/rpc/get_my_status`, { method: 'POST', headers: auth, body: '{}' });
 const sj = await s.json();
-check(s.ok && sj.plan === 'free' && sj.limit === 3, 'guest gets the free plan (3 recipes/day)', JSON.stringify(sj));
+check(s.ok && sj.plan === 'free' && sj.limit === 3, 'account gets the free plan (3 recipes/day)', JSON.stringify(sj));
 check(sj.videoLimit === 1, 'launch migration is applied (video allowance reported)', sj.videoLimit === undefined ? 'run supabase/migrations/20261212_cooking_assist.sql' : '');
 
 // 3. One tiny AI call through the edge function, then the same call again (must be a cache hit)
