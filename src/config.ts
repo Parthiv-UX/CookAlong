@@ -11,10 +11,10 @@ export const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_R0wFhnBn5MdfUhi2XB2ddg_X
 export const PLUS_PRICE = { monthly: '₹99', yearly: '₹799', founding: '₹69' };
 
 /**
- * Public website: the docs/ folder, published as /cookalong/ inside the parthiv-ux.github.io repo: landing page with the APK download, privacy policy.
+ * Public website: the docs/ folder, published from the public repo Parthiv-UX/cookalong-site: landing page with the APK download, privacy policy.
  * Change this if the repository or the product name changes.
  */
-export const SITE_URL = 'https://parthiv-ux.github.io/cookalong/';
+export const SITE_URL = 'https://parthiv-ux.github.io/cookalong-site/';
 export const PRIVACY_URL = `${SITE_URL}privacy.html`;
 /** Set before launch (also in docs/privacy.html). Empty = hidden in the app. */
 export const SUPPORT_EMAIL = '';

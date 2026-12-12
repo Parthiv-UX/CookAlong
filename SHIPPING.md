@@ -52,7 +52,7 @@ Recommended before you share widely: **Authentication → Attack Protection → 
 
 ## 5. Publish the website (5 min)
 GitHub repo → **Settings → Pages** → *Deploy from a branch* → `master` / `/docs` → Save.
-After a minute https://parthiv-ux.github.io/cookalong/ shows the landing page and `privacy.html`.
+After a minute https://parthiv-ux.github.io/cookalong-site/ shows the landing page and `privacy.html`.
 - Put a real contact email in `docs/privacy.html` (search for "add contact email") and `src/config.ts` → `SUPPORT_EMAIL`.
 - If the repo or name changes, update `SITE_URL` in `src/config.ts` and the download link in `docs/index.html`.
 
