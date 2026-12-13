@@ -17,6 +17,8 @@ await db.exec(fs.readFileSync(`${root}/supabase/migrations/20261212_cooking_assi
 console.log('ok  - launch migration applies');
 await db.exec(fs.readFileSync(`${root}/supabase/migrations/20261212_cooking_assist.sql`, 'utf8'));
 console.log('ok  - launch migration is re-runnable');
+for (let i = 0; i < 2; i++) await db.exec(fs.readFileSync(`${root}/supabase/migrations/20261213_plan_limits.sql`, 'utf8'));
+console.log('ok  - plan-limits migration applies twice');
 
 const G = '00000000-0000-0000-0000-000000000001', P = '00000000-0000-0000-0000-000000000002';
 await db.exec(`insert into auth.users (id, is_anonymous) values ('${G}', true), ('${P}', false);`);
@@ -36,6 +38,10 @@ ok((await q(G, 'adapt')).status === 'paid_only', 'guest: adapt is Plus only');
 // paid: 10 videos
 let v = 0; for (let i = 0; i < 11; i++) if ((await q(P, 'video')).status === 'ok') v++;
 ok(v === 10, `Plus: 10 video reads a day (got ${v})`);
+// Plus: 50 a day (10 videos already used above)
+let e = 0; for (let i = 0; i < 45; i++) if ((await q(P, 'extract')).status === 'ok') e++;
+const over = await q(P, 'extract');
+ok(e === 40 && over.status === 'user_limit' && over.limit === 50, `Plus: 50 new recipes a day (got ${10 + e}, then ${over.status})`);
 // global caps
 const N = '00000000-0000-0000-0000-000000000003';
 await db.exec(`insert into auth.users (id) values ('${N}')`);
@@ -53,6 +59,16 @@ ok(old.rows[0].n === 0, 'AI log older than 90 days is purged (privacy policy)');
 await db.exec(`set request.jwt.uid = '${G}'`);
 const st = (await db.query(`select public.get_my_status() s`)).rows[0].s;
 ok(st.plan === 'free' && st.limit === 3 && st.videoLimit === 1 && st.videoUsed === 1 && typeof st.pending === 'number', `get_my_status for a guest: ${JSON.stringify(st)}`);
+ok(st.recipeLimit === 5, 'get_my_status reports the 5-recipe shelf for free');
+await db.exec(`set request.jwt.uid = '${P}'`);
+const pst = (await db.query(`select public.get_my_status() s`)).rows[0].s;
+ok(pst.plan === 'paid' && pst.limit === 50 && pst.recipeLimit === 100, `get_my_status for Plus: ${JSON.stringify(pst)}`);
+// cloud cap: 100 recipes per person; re-saving an existing one still works
+for (let i = 0; i < 100; i++) await db.query(`insert into public.recipes (user_id, id, data) values ($1, $2, '{}')`, [P, 'r' + i]);
+let capped = false; try { await db.query(`insert into public.recipes (user_id, id, data) values ($1, 'r100', '{}')`, [P]); } catch (err) { capped = /RECIPE_LIMIT/.test(String(err.message)); }
+ok(capped, 'the 101st cloud recipe is refused');
+await db.query(`insert into public.recipes (user_id, id, data) values ($1, 'r5', '{"x":1}') on conflict (user_id, id) do update set data = excluded.data`, [P]);
+ok((await db.query(`select data from public.recipes where user_id = $1 and id = 'r5'`, [P])).rows[0].data.x === 1, 'updating an existing cloud recipe at the cap still works');
 // cache table is service-only
 const grants = await db.query(`select grantee, privilege_type from information_schema.role_table_grants where table_name = 'ai_cache' and grantee in ('anon','authenticated')`);
 ok(grants.rows.length === 0, 'ai_cache has no grants for app users (only the edge function can read/write it)');

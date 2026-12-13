@@ -1,5 +1,6 @@
 import React from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
+import { AppText } from './AppText';
 import { Feather } from '@expo/vector-icons';
 import { color, colors, fonts, radius, shadow, type as t } from '../theme';
 
@@ -11,9 +12,9 @@ export function Icon({ name, size = 20, color = colors.ink }: { name: string; si
 
 export function Txt({ variant = 'body', style, children, ...rest }: { variant?: keyof typeof t; style?: StyleProp<TextStyle>; children: React.ReactNode } & React.ComponentProps<typeof Text>) {
   return (
-    <Text {...rest} style={[t[variant], style]}>
+    <AppText {...rest} style={[t[variant], style]}>
       {children}
-    </Text>
+    </AppText>
   );
 }
 
@@ -42,7 +43,7 @@ export function Button({ label, onPress, variant = 'primary', icon, disabled, lo
       style={({ pressed }) => [styles.btn, small && styles.btnSmall, v.box, pressed && { opacity: 0.85, transform: [{ scale: 0.985 }] }, disabled && { opacity: 0.45 }, style]}
     >
       {loading ? <ActivityIndicator color={v.text} /> : icon ? <Icon name={icon} size={small ? 16 : 18} color={v.text} /> : null}
-      <Text style={[styles.btnText, small && { fontSize: 14 }, { color: v.text }]}>{label}</Text>
+      <AppText maxFontSizeMultiplier={1.3} style={[styles.btnText, small && { fontSize: 14 }, { color: v.text }]}>{label}</AppText>
     </Pressable>
   );
 }
@@ -78,7 +79,7 @@ export function Pill({ label, tone = 'neutral', icon }: { label: string; tone?: 
   return (
     <View style={[styles.pill, { backgroundColor: map.bg }]}>
       {icon ? <Icon name={icon} size={13} color={map.fg} /> : null}
-      <Text style={[styles.pillText, { color: map.fg }]}>{label}</Text>
+      <AppText style={[styles.pillText, { color: map.fg }]}>{label}</AppText>
     </View>
   );
 }
@@ -89,8 +90,8 @@ export function Banner({ tone, icon, title, children }: { tone: 'saffron' | 'bas
     <View style={[styles.banner, { backgroundColor: map[0] }]}>
       <Icon name={icon} size={18} color={map[1]} />
       <View style={{ flex: 1 }}>
-        {title ? <Text style={[styles.bannerTitle, { color: map[1] }]}>{title}</Text> : null}
-        {children ? <Text style={[t.bodySoft, { color: map[1], fontSize: 14, lineHeight: 20 }]}>{children}</Text> : null}
+        {title ? <AppText style={[styles.bannerTitle, { color: map[1] }]}>{title}</AppText> : null}
+        {children ? <AppText style={[t.bodySoft, { color: map[1], fontSize: 14, lineHeight: 20 }]}>{children}</AppText> : null}
       </View>
     </View>
   );

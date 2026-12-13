@@ -8,7 +8,7 @@ import { shouldAutoPause, newTimer, startTimer, stopTimer, restartTimer, addTime
 import { extractText, mapHttpError, parseModelJson } from '../src/lib/gemini';
 import { processVideo, looksNonEnglish } from '../src/lib/pipeline';
 import { buildPlayerHtml, mapPlayerError } from '../src/lib/playerHtml';
-import { featuresFor, parseStatus, atRecipeLimit, savedCount, smartLeft, FREE_RECIPE_LIMIT } from '../src/lib/plan';
+import { featuresFor, parseStatus, atRecipeLimit, savedCount, smartLeft, FREE_RECIPE_LIMIT, PLUS_RECIPE_LIMIT } from '../src/lib/plan';
 import { callAi, mapProxyError, setAccessTokenProvider, toParts } from '../src/lib/ai';
 import { planSync, isRecipe } from '../src/lib/sync';
 import { buildUpiLink, cleanUtr, isValidUtr, makeRef, noteFor, parsePayOptions, submitMessage, validUpiId, yearlySavings } from '../src/lib/upi';
@@ -352,18 +352,21 @@ test('player page: commands, self-stop, safe interpolation', () => {
 
 test('plans: features, shelf limit, status parsing', () => {
   const free = featuresFor('free', false);
-  // Launch rules: no shelf limit and video fallback for everyone (server-budgeted); cloud/adapt/comments stay Plus.
-  assert.deepEqual([free.cloudSync, free.unlimitedRecipes, free.videoFallback, free.adapt, free.comments], [false, true, true, false, false]);
+  // Launch rules: free keeps 5 recipes, Plus 100; video fallback for everyone (server-budgeted); cloud/adapt/comments stay Plus.
+  assert.deepEqual([free.cloudSync, free.recipeLimit, free.videoFallback, free.adapt, free.comments], [false, 5, true, false, false]);
   const plus = featuresFor('paid', false);
   assert.ok(Object.values(plus).every(Boolean));
   const own = featuresFor('free', true); // own Gemini key: AI extras open, cloud + shelf stay Plus
-  assert.deepEqual([own.videoFallback, own.adapt, own.comments, own.cloudSync, own.unlimitedRecipes], [true, true, true, false, true]);
+  assert.deepEqual([own.videoFallback, own.adapt, own.comments, own.cloudSync, own.recipeLimit], [true, true, true, false, 5]);
   const mk = (n: number, source = 'video') => Array.from({ length: n }, () => ({ source }));
   assert.equal(atRecipeLimit(free, mk(FREE_RECIPE_LIMIT - 1) as never), false);
-  assert.equal(atRecipeLimit(free, mk(FREE_RECIPE_LIMIT * 20) as never), false, 'no shelf limit: saved recipes cost nothing');
+  assert.equal(atRecipeLimit(free, mk(FREE_RECIPE_LIMIT) as never), true, 'free keeps 5 at a time');
+  assert.equal(atRecipeLimit(free, [...mk(4), ...mk(3, 'sample')] as never), false, 'samples do not fill the shelf');
   assert.equal(atRecipeLimit(plus, mk(50) as never), false);
+  assert.equal(atRecipeLimit(plus, mk(PLUS_RECIPE_LIMIT) as never), true, 'Plus keeps 100');
   assert.equal(savedCount([...mk(2), ...mk(3, 'sample')] as never), 2, 'sample recipes do not count');
   assert.deepEqual(parseStatus({ plan: 'paid', used: 4, limit: 40, expiresAt: '2027-01-01T00:00:00Z' }), { plan: 'paid', used: 4, limit: 40, expiresAt: '2027-01-01T00:00:00Z', pending: 0 });
+  assert.equal(parseStatus({ plan: 'paid' }).limit, 50, 'Plus default is 50 a day');
   assert.deepEqual(parseStatus(null), { plan: 'free', used: 0, limit: 3, expiresAt: null, pending: 0 });
   assert.equal(parseStatus({ plan: 'admin', used: -5, limit: 'x' }).plan, 'free', 'unknown plan never means paid');
   assert.equal(smartLeft({ plan: 'free', used: 5, limit: 3 }), 0);

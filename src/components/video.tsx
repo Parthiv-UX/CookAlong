@@ -37,7 +37,7 @@ export function StepStrip({
           // Technique steps (P2): small label above the time, Replay this moment on the right.
           <View style={{ flex: 1 }}>
             <T v="caption" style={{ fontSize: 11, lineHeight: 14 }}>{label}</T>
-            <T v="label" style={{ fontSize: 15 }}>{clock2(startSec)}{endSec !== undefined ? ` – ${clock2(endSec)}` : ''}</T>
+            <T v="label" numberOfLines={1} maxFontSizeMultiplier={1.15} style={{ fontSize: 15, fontVariant: ["tabular-nums"] }}>{clock2(startSec)}{endSec !== undefined ? ` – ${clock2(endSec)}` : ''}</T>
           </View>
         ) : (
           <>

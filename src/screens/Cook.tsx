@@ -25,6 +25,8 @@ import { TimerCard } from '../components/TimerCard';
 import { StepStrip, VideoBadge, VideoUnavailable, WatchThisStep } from '../components/video';
 import { StepOverview } from '../components/StepOverview';
 import { YtPlayer, type YtPlayerHandle } from '../components/YtPlayer';
+import { ScrollFade } from '../components/ScrollFade';
+import { fontScale } from '../components/AppText';
 import { color, radius } from '../theme';
 import { timerRemainingSec } from '../lib/cook';
 import { useTimers } from '../lib/timers';
@@ -424,19 +426,25 @@ export function CookScreen({ recipe, settings, onSettings, onExit, onReturnToSou
   }
 
   // ---- shared pieces
+  // Short phones (≈ 5.5" and smaller, or big system font): the step text and the timer get a tighter size and
+  // the video gives up some height, so Start timer and the first ingredients stay on screen.
+  // A big system font makes everything taller, so it counts like a shorter screen.
+  const availH = (height - insets.top - insets.bottom) / Math.min(fontScale(), 1.5);
+  const short = !landscape && availH < 720;
+  const narrow = width < 360;
   // A plain element factory (not a component) so React keeps the same View between renders.
   const videoSlot = (style: object) => <View ref={slotRef} onLayout={measureSlot} style={[style, { backgroundColor: color.videoBg }]} collapsable={false} />;
 
   const titleBlock = (big?: boolean, small?: boolean) => (
     <View style={{ gap: small ? 2 : 6 }}>
-      <T v="stepTitle" accessibilityRole="header" testID="step-title" style={big ? { fontSize: 36, lineHeight: 42 } : small ? { fontSize: 20, lineHeight: 25 } : landscape ? { fontSize: 26, lineHeight: 32 } : { fontSize: 28, lineHeight: 34 }}>
+      <T v="stepTitle" accessibilityRole="header" testID="step-title" style={big ? { fontSize: 36, lineHeight: 42 } : small ? { fontSize: 20, lineHeight: 25 } : landscape ? { fontSize: 26, lineHeight: 32 } : short ? { fontSize: 24, lineHeight: 30 } : { fontSize: 28, lineHeight: 34 }}>
         {stepTitle(step)}
       </T>
       {instruction ? (
         <T
           v="instruction"
           numberOfLines={small ? 2 : undefined}
-          style={[kind === 'watch' && !landscape ? { fontSize: 20, lineHeight: 28, color: color.text } : { fontSize: 16, lineHeight: 23 }, big && { fontSize: 20, lineHeight: 28, color: color.text }, small && { fontSize: 14, lineHeight: 19 }]}
+          style={[kind === 'watch' && !landscape ? (short ? { fontSize: 18, lineHeight: 25, color: color.text } : { fontSize: 20, lineHeight: 28, color: color.text }) : { fontSize: 16, lineHeight: 23 }, big && { fontSize: 20, lineHeight: 28, color: color.text }, small && { fontSize: 14, lineHeight: 19 }]}
         >
           {instruction}
         </T>
@@ -450,7 +458,8 @@ export function CookScreen({ recipe, settings, onSettings, onExit, onReturnToSou
       label={stepTimer.label}
       state={T_.timers[stepTimer.id]}
       now={T_.now}
-      compact={landscape}
+      compact={landscape || short}
+      tight={short && availH < 640}
       onStart={() => T_.start(stepTimer.id)}
       onPause={() => T_.stop(stepTimer.id)}
       onAddMinute={() => T_.add(stepTimer.id, 60)}
@@ -459,7 +468,7 @@ export function CookScreen({ recipe, settings, onSettings, onExit, onReturnToSou
   ) : null;
 
   const controls = (
-    <CookingControls onPrevious={previous} onRepeat={repeat} onNext={next} canGoBack={idx > 0} canRepeat isLast={isLast} repeating={repeating} compact={landscape} />
+    <CookingControls onPrevious={previous} onRepeat={repeat} onNext={next} canGoBack={idx > 0} canRepeat isLast={isLast} repeating={repeating} compact={landscape || narrow} />
   );
 
   const strip =
@@ -480,6 +489,9 @@ export function CookScreen({ recipe, settings, onSettings, onExit, onReturnToSou
   let body: React.ReactNode;
   if (!landscape) {
     const vw = width - 32;
+    // 16:9 player, shrunk (and centred) on short screens so it never takes more than about a quarter of the height.
+    const vh = Math.min((vw * 9) / 16, short ? Math.max(140, availH * 0.26) : Infinity);
+    const fullH = Math.min((width * 9) / 16, short ? Math.max(150, availH * 0.3) : Infinity);
     let videoArea: React.ReactNode = null;
     if (kind === 'wait' && !peek) {
       videoArea = timed && !videoUnavailable ? <WatchThisStep videoId={recipe.videoId} startSec={step.startSec!} endSec={step.endSec} onPress={() => { setPeek(true); setTimeout(playStepPart, 400); }} /> : null;
@@ -504,9 +516,9 @@ export function CookScreen({ recipe, settings, onSettings, onExit, onReturnToSou
       );
     } else if (kind === 'watch') {
       // P2: edge-to-edge 16:9 player.
-      videoArea = videoSlot({ marginHorizontal: -16, height: (width * 9) / 16 });
+      videoArea = videoSlot({ marginHorizontal: -16, height: fullH });
     } else {
-      videoArea = videoSlot({ width: vw, height: (vw * 9) / 16, borderRadius: radius.button, overflow: 'hidden' });
+      videoArea = videoSlot({ width: (vh * 16) / 9, height: vh, alignSelf: 'center', borderRadius: radius.button, overflow: 'hidden' });
     }
 
     body = (
@@ -520,18 +532,18 @@ export function CookScreen({ recipe, settings, onSettings, onExit, onReturnToSou
           <ProgressSegments total={steps.length} current={idx} done={done} />
         </View>
         {videoUnavailable && showVideo && !(kind === 'wait' && !peek) ? (
-          <View style={{ height: ((width - 32) * 9) / 16, borderRadius: radius.button, overflow: 'hidden' }}>
+          <View style={{ height: vh, borderRadius: radius.button, overflow: 'hidden' }}>
             <VideoUnavailable reason={videoReason} onRetry={recipe.embedBlocked ? undefined : () => { setPlayerError(null); setReady(false); }} onOpen={() => void Linking.openURL(recipe.url)} />
           </View>
         ) : (
           videoArea
         )}
-        <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingTop: 14, paddingBottom: 16, gap: 14 }} showsVerticalScrollIndicator={false}>
+        <ScrollFade resetKey={idx} contentContainerStyle={{ paddingTop: short ? 10 : 14, paddingBottom: 28, gap: short ? 10 : 14 }} showsVerticalScrollIndicator={false}>
           {kind === 'watch' && strip && !reel ? strip : null}
           {titleBlock()}
           {kind === 'wait' ? timerBlock : null}
           {!(reel && kind === 'measure') ? <IngredientList rows={uses} askedId={askedId} onSwap={(id) => showSwap(id, false)} /> : null}
-        </ScrollView>
+        </ScrollFade>
         <View style={{ gap: 8, paddingBottom: insets.bottom + 10, paddingTop: 6 }}>
           {controls}
           <VoiceBar voice={V.voice} onToggle={toggleHandsFree} onTapToSpeak={() => void V.tapToSpeak()} onRetry={() => void V.retry()} />
@@ -571,7 +583,7 @@ export function CookScreen({ recipe, settings, onSettings, onExit, onReturnToSou
             {!reel && kind === 'wait' ? titleBlock(false, true) : null}
           </View>
           <View style={{ flex: 1 }}>
-            <ScrollView style={{ flex: 1 }} contentContainerStyle={{ gap: 12, paddingBottom: 12 }} showsVerticalScrollIndicator={false}>
+            <ScrollFade resetKey={idx} contentContainerStyle={{ gap: 12, paddingBottom: 28 }} showsVerticalScrollIndicator={false}>
               {kind === 'wait' && !reel ? timerBlock : titleBlock(reel && kind === 'watch')}
               {kind === 'wait' && reel ? timerBlock : null}
               {reel && kind === 'watch' && timed && !videoUnavailable ? (
@@ -584,7 +596,7 @@ export function CookScreen({ recipe, settings, onSettings, onExit, onReturnToSou
                 </View>
               ) : null}
               {kind !== 'wait' ? <IngredientList rows={uses} askedId={askedId} onSwap={(id) => showSwap(id, false)} layout={reel ? 'tiles' : 'rows'} /> : null}
-            </ScrollView>
+            </ScrollFade>
             {controls}
           </View>
         </View>
@@ -629,7 +641,7 @@ export function CookScreen({ recipe, settings, onSettings, onExit, onReturnToSou
           style={
             rect && overlay.kind !== 'orientation'
               ? { position: 'absolute', left: rect.x + 10, width: Math.min(rect.width - 20, 420), top: Math.max(rect.y + 10, rect.y + rect.height - 10 - (overlayCompact ? 120 : 150)) }
-              : rect
+              : rect && rect.height >= 200
                 ? { position: 'absolute', left: rect.x + 16, right: width - rect.x - rect.width + 16, top: rect.y + 24 }
                 : { position: 'absolute', left: 16, right: 16, bottom: insets.bottom + 150 }
           }
@@ -712,7 +724,8 @@ function HandsFreePrompt({ onTurnOn, onNotNow, bottomInset }: { onTurnOn: () => 
   return (
     <View style={[StyleSheet.absoluteFill, { justifyContent: 'flex-end' }]}>
       <Pressable accessibilityLabel="Not now" onPress={onNotNow} style={[StyleSheet.absoluteFill, { backgroundColor: color.scrim }]} />
-      <SheetFrame style={{ paddingBottom: bottomInset + 20, gap: 14, maxWidth: 560, width: '100%', alignSelf: 'center' }}>
+      <SheetFrame style={{ paddingBottom: bottomInset + 20, maxWidth: 560, width: '100%', alignSelf: 'center', maxHeight: '94%' }}>
+        <ScrollView contentContainerStyle={{ gap: 14 }} showsVerticalScrollIndicator={false}>
         <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: color.primaryContainer, alignItems: 'center', justifyContent: 'center' }}>
           <Icon name="mic" size={22} color={color.primary} />
         </View>
@@ -725,6 +738,7 @@ function HandsFreePrompt({ onTurnOn, onNotNow, bottomInset }: { onTurnOn: () => 
         <Btn testID="handsfree-on" icon="mic" label="Turn on hands-free" onPress={onTurnOn} />
         <Btn testID="handsfree-not-now" type="tertiary" label="Not now" onPress={onNotNow} />
         <T v="caption" style={{ textAlign: 'center', fontFamily: 'Inter_400Regular' }}>“Not now” keeps Tap to speak. The phone asks for the microphone only after you turn hands-free on.</T>
+        </ScrollView>
       </SheetFrame>
     </View>
   );
@@ -733,9 +747,9 @@ function HandsFreePrompt({ onTurnOn, onNotNow, bottomInset }: { onTurnOn: () => 
 /** 16 · Completion — no confetti, points or streaks. */
 function Completion({ title, steps, done, minutes, insetTop, insetBottom, onFinish, onReturn }: { title: string; steps: number; done: number; minutes: number; insetTop: number; insetBottom: number; onFinish: () => void; onReturn: () => void }) {
   return (
-    <View style={{ flex: 1, backgroundColor: color.background, paddingTop: insetTop + 16, paddingBottom: insetBottom + 16, paddingHorizontal: 16 }}>
+    <ScrollView style={{ flex: 1, backgroundColor: color.background }} contentContainerStyle={{ flexGrow: 1, paddingTop: insetTop + 16, paddingBottom: insetBottom + 16, paddingHorizontal: 16 }}>
       <ProgressSegments total={steps} current={steps - 1} done={new Set(Array.from({ length: steps }, (_, i) => i))} />
-      <View style={{ marginTop: 40, gap: 16, maxWidth: 560 }}>
+      <View style={{ marginTop: 32, gap: 16, maxWidth: 560, width: '100%', alignSelf: 'center' }}>
         <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: color.primaryContainer, alignItems: 'center', justifyContent: 'center' }}>
           <Icon name="check" size={24} color={color.primary} />
         </View>
@@ -754,9 +768,9 @@ function Completion({ title, steps, done, minutes, insetTop, insetBottom, onFini
           </View>
         </View>
       </View>
-      <View style={{ flex: 1 }} />
+      <View style={{ flex: 1, minHeight: 24 }} />
       <View style={{ gap: 10, maxWidth: 560, width: '100%', alignSelf: 'center' }}>
-        <Btn testID="finish-cooking" label="Finish Cooking" onPress={onFinish} />
+        <Btn testID="finish-cooking" label="Finish cooking" onPress={onFinish} />
         <Btn testID="return-to-youtube" type="secondary" icon="arrow_back" label="Return to YouTube" onPress={onReturn} />
         <Btn
           testID="share-after-cooking"
@@ -767,7 +781,7 @@ function Completion({ title, steps, done, minutes, insetTop, insetBottom, onFini
           onPress={() => void Share.share({ message: `I just cooked ${title} step by step with Cooking Assist. It turns any YouTube recipe into steps that wait for you. Free: ${SITE_URL}` })}
         />
       </View>
-    </View>
+    </ScrollView>
   );
 }
 

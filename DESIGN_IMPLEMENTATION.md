@@ -131,3 +131,14 @@ placeholders.
 3. Decide on the translucent sheet after testing it (§5.5). The cleaner version is a separate translucent
    Activity used only for the share intent.
 4. Add a real chime sound and a CAPTCHA on sign-up.
+
+## 13 Dec 2026 · Plan limits and small-screen polish
+
+- **Limits:** Free 3 new recipes/day and 5 saved; Plus 50/day and 100 saved (shown as "Unlimited").
+  Phone shelf in `src/lib/plan.ts`; daily limits and the 100-recipe cloud cap in `supabase/migrations/20261213_plan_limits.sql`.
+  A full shelf stops before any AI is spent, and the sheet offers "Choose one to remove", which scrolls Home to the list.
+- **Responsive pass** (checked at 320×640, 360×740, 412×915, 740×360, and at 1.3× system font):
+  short phones shrink the video and step text so Start timer stays visible; step content shows a "More" hint when it
+  runs past the controls; cooking controls share the width instead of fixed sizes; Swap becomes icon-only in narrow
+  columns; the Hands-free label never wraps; the Done screen scrolls in landscape; text growth from Android's font
+  setting is capped per role (`src/components/AppText.tsx`).

@@ -13,9 +13,9 @@ type Row = { label: string; free: string | boolean; plus: string | boolean };
 // Honest comparison: Free is a complete product. Plus buys capacity and convenience.
 const ROWS: Row[] = [
   { label: 'Cook along, hands-free voice, timers', free: true, plus: true },
-  { label: 'Recipes kept on your phone', free: 'Unlimited', plus: 'Unlimited' },
-  { label: 'Recipes other cooks already made (instant)', free: 'Unlimited', plus: 'Unlimited' },
-  { label: 'New recipes per day', free: '3', plus: '40' },
+  { label: 'Saved recipes', free: '5', plus: 'Unlimited' },
+  { label: 'New recipes per day', free: '3', plus: '50' },
+  { label: 'Recipes other cooks already made open instantly', free: true, plus: true },
   { label: 'Videos without captions (the AI watches)', free: '1 a day', plus: '10 a day' },
   { label: 'Recipes saved in the cloud, on every phone', free: false, plus: true },
 ];
@@ -177,7 +177,7 @@ export function PaywallScreen({ status, onClose, onRefresh }: { status: AccountS
               <Txt variant="label">3. Tell us you paid</Txt>
               <View style={styles.field}>
                 <Icon name="hash" size={18} color={colors.inkFaint} />
-                <TextInput testID="utr" value={utr} onChangeText={setUtr} placeholder="UPI transaction ID (12+ letters and numbers)" placeholderTextColor={colors.inkFaint} autoCapitalize="characters" autoCorrect={false} style={styles.input} />
+                <TextInput maxFontSizeMultiplier={1.4} testID="utr" value={utr} onChangeText={setUtr} placeholder="UPI transaction ID (12+ letters and numbers)" placeholderTextColor={colors.inkFaint} autoCapitalize="characters" autoCorrect={false} style={styles.input} />
               </View>
               <Button testID="submit-payment" label="I have paid" icon="check" variant="basil" loading={busy === 'submit'} disabled={!chosen || utr.trim().length < 6} onPress={send} />
               {note ? <Banner tone={note.ok ? 'basil' : 'tomato'} icon={note.ok ? 'check-circle' : 'alert-circle'}>{note.text}</Banner> : null}

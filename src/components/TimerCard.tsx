@@ -16,6 +16,7 @@ export function TimerCard({
   state,
   now,
   compact,
+  tight,
   onStart,
   onPause,
   onAddMinute,
@@ -25,6 +26,8 @@ export function TimerCard({
   state: TimerState;
   now: number;
   compact?: boolean;
+  /** Short phone: smaller digits so Start timer stays on screen. */
+  tight?: boolean;
   onStart: () => void;
   onPause: () => void;
   onAddMinute: () => void;
@@ -36,7 +39,7 @@ export function TimerCard({
   const paused = state.status === 'stopped';
   const done = state.status === 'done';
   const frac = state.totalSec ? Math.min(1, Math.max(0, rem / state.totalSec)) : 0;
-  const big = compact ? { fontSize: 64, lineHeight: 68 } : null;
+  const big = tight ? { fontSize: 52, lineHeight: 56 } : compact ? { fontSize: 64, lineHeight: 68 } : null;
   const statusWord = running ? 'Running' : paused ? 'Paused' : done ? 'Done' : null;
 
   return (

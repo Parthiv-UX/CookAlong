@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Banner, Button, Card, Icon, Txt } from '../components/ui';
+import { Icon as DsIcon } from '../components/icons';
 import { colors, fonts, radius } from '../theme';
 import { checkPassword, friendlyAuthError, isEmail } from '../lib/authHelpers';
 import { sendPasswordReset, setNewPassword, signInWithEmail, signInWithGoogle, signUpWithEmail } from '../lib/auth';
@@ -13,7 +14,7 @@ function Field(props: React.ComponentProps<typeof TextInput> & { icon: string; r
   return (
     <View style={styles.field}>
       <Icon name={icon} size={18} color={colors.inkFaint} />
-      <TextInput placeholderTextColor={colors.inkFaint} autoCapitalize="none" autoCorrect={false} {...rest} style={[styles.input, style]} />
+      <TextInput placeholderTextColor={colors.inkFaint} autoCapitalize="none" autoCorrect={false} maxFontSizeMultiplier={1.4} {...rest} style={[styles.input, style]} />
       {right}
     </View>
   );
@@ -79,7 +80,7 @@ export function AuthScreen() {
     <Shell>
       <View style={{ alignItems: 'center', gap: 10, marginBottom: 4 }}>
         <View style={styles.logo}>
-          <Icon name="play" size={26} color={colors.white} />
+          <DsIcon name="skillet" size={28} color={colors.white} />
         </View>
         <Txt variant="hero" style={{ textAlign: 'center' }}>Cook along with{'\n'}any recipe video</Txt>
         <Txt variant="bodySoft" style={{ textAlign: 'center' }}>Sign in once to turn YouTube recipes into step-by-step cooking.</Txt>
@@ -162,6 +163,6 @@ const styles = StyleSheet.create({
   segBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, minHeight: 42, borderRadius: radius.pill },
   segOn: { backgroundColor: colors.tomato },
   field: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.bg, borderRadius: radius.card, borderWidth: 1.5, borderColor: colors.line, paddingHorizontal: 14, minHeight: 52 },
-  input: { flex: 1, fontFamily: fonts.body, fontSize: 16, color: colors.ink, paddingVertical: 10, outlineStyle: 'none' } as never,
+  input: { flex: 1, minWidth: 0, fontFamily: fonts.body, fontSize: 16, color: colors.ink, paddingVertical: 10, outlineStyle: 'none' } as never,
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap' },
 });

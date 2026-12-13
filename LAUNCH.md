@@ -23,7 +23,7 @@ infrastructure. So capacity is **Gemini free requests per day ÷ (1 − cache hi
 | Shared AI (Gemini via our function) | **Was broken, fixed in code; needs SHIPPING steps 1–4** | Live test: function answered `GEMINI_API_KEY secret is not set`. New function: 11 behaviour tests in Deno (cache, model chain, limits, refunds, validation) | Google cuts the free tier again (it cut Flash from 250 to 20 requests/day in Dec 2025) | ≈ 540 new recipes/day: Flash-Lite ≈ 500 + 3.8 Flash ≈ 20 + Hydrogen ≈ 20, each with its own quota* |
 | Model choice | **Changed** | His backend used `gemini-4-hydrogen`, reported at **20 requests/day per project***. That was the whole app's ceiling | — | Flash-Lite first: 25× the daily capacity |
 | Shared recipe cache | **New** | Deno tests (2nd identical request = no Gemini call, no quota) + SQL tests in Postgres (PGlite) | 0 % hits (everyone cooks different videos) → 540 recipes/day | Popular videos are made once. At a 50 % hit rate ≈ 1,080 recipe opens/day. DB space for ~40,000 cached recipes on the free 500 MB |
-| Videos without captions | **Now for everyone** (was Plus-only, so free users hit a wall) | SQL tests: 1/day free, 10/day Plus, global cap 40/day | 0 left today → clear "used today's free video read" message, captioned videos still work | Google allows ~8 h of YouTube video per day on the free tier ≈ 40–48 ten-minute videos |
+| Videos without captions | **Now for everyone** (was Plus-only, so free users hit a wall) | SQL tests: 1/day free, 10/day Plus (new recipes: 3 free, 50 Plus), global cap 40/day | 0 left today → clear "used today's free video read" message, captioned videos still work | Google allows ~8 h of YouTube video per day on the free tier ≈ 40–48 ten-minute videos |
 | One-time sign-in (Google / email) | **Needs SHIPPING step 3 (Google client, redirect URLs)** | Anonymous sign-in is off on the live project, which is now the intended state | Throwaway emails make extra accounts → global caps stop quota drain; keep Google as the main way in, add CAPTCHA and SMTP confirm before wide sharing | 50,000 monthly active users on Supabase free; Google sign-in costs nothing |
 | Edge function invocations | Fine | Supabase free: 500,000/month | — | ≈ 16,000/day |
 | Supabase pause | **Risk** | Supabase pauses free projects after 7 days with no activity | A quiet week → app offline until someone presses Restore | Never pauses while people use it |
@@ -47,16 +47,16 @@ capacity drops to ≈ 40 new recipes/day (≈ 100–200 weekly cooks), plus what
 2. **Shared recipe cache.** The single biggest free multiplier, and instant for the second cook.
 3. **Any language in, English out.** Half the top Indian recipe results were Hindi-only.
 4. **Free users get a video read a day.** Otherwise a caption-less video is a dead end on first use.
-5. **No shelf limit** (was 5 saved recipes). Saved recipes cost nothing, and limiting them only drives people away.
+5. **Shelf limit: free keeps 5 recipes, Plus 100 (sold as "unlimited").** Owner's decision (13 Dec). Enforced in the app for the phone and by a database trigger for the cloud. Watch for uninstalls at the 5-recipe wall; 10 is the fallback if it hurts retention. The 100 cap is not advertised, so the cap error says plainly what happened.
 6. **Captions always first on the shared key**, even if a setting says otherwise (≈ 30× cheaper than watching).
 7. **New app icon** in your design system (skillet on green). The old one was a red play button, too close to YouTube's mark.
 
 ## 4. How it earns money while staying at zero cost
 
 **What people will pay for** (Plus, ₹99/month, ₹799/year, ₹69 founding, already built with UPI):
-- More new recipes a day (40 vs 3) and more video reads (10 vs 1). That's capacity, the real constraint.
+- More new recipes a day (50 vs 3), more video reads (10 vs 1) and unlimited saved recipes (vs 5).
 - Recipes synced across phones.
-- Free stays a complete product (cook-along, voice, timers, unlimited saved and cached recipes). That's what gets it shared.
+- Free stays a complete product (cook-along, voice, timers, 5 saved recipes, instant cached recipes). That's what gets it shared.
 
 **Why it stays zero-cost until money arrives:** until the first payments, Plus users run on the same free
 key and simply get a bigger share of it. Payments are manual UPI (no gateway fee). Distribution is GitHub (free).

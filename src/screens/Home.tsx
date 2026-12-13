@@ -6,7 +6,7 @@
  * fallback, and keeps recently cooked recipes as a small secondary list (they work offline).
  */
 import React, { useState } from 'react';
-import { Image, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Alert, Image, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Clipboard from 'expo-clipboard';
 import { Btn, T } from '../components/ds';
@@ -14,9 +14,14 @@ import { Icon } from '../components/icons';
 import { color, font, radius } from '../theme';
 import { thumbnailUrl } from '../lib/youtube';
 import type { Recipe } from '../types';
+import { FREE_RECIPE_LIMIT, type Plan } from '../lib/plan';
 
 type Props = {
   recipes: Recipe[];
+  plan: Plan;
+  /** Scroll straight to the saved recipes (after "Choose one to remove"). */
+  focusRecipes?: boolean;
+  onUpgrade: () => void;
   onSubmit: (text: string) => void;
   onOpenRecipe: (r: Recipe) => void;
   onDeleteRecipe: (id: string) => void;
@@ -24,14 +29,23 @@ type Props = {
   onSample: () => void;
 };
 
-export function HomeScreen({ recipes, onSubmit, onOpenRecipe, onDeleteRecipe, onSettings, onSample }: Props) {
+export function HomeScreen({ recipes, plan, focusRecipes, onUpgrade, onSubmit, onOpenRecipe, onDeleteRecipe, onSettings, onSample }: Props) {
   const insets = useSafeAreaInsets();
   const [text, setText] = useState('');
+  const scroller = React.useRef<React.ComponentRef<typeof ScrollView>>(null);
   const canGo = text.trim().length > 3;
-  const recent = recipes.filter((r) => r.source !== 'sample').slice(0, 5);
+  const saved = recipes.filter((r) => r.source !== 'sample');
+  const free = plan !== 'paid';
+  const full = free && saved.length >= FREE_RECIPE_LIMIT;
+  const remove = (r: Recipe) => {
+    const msg = 'It stays on YouTube. If you want it back, share the video again.';
+    if (Platform.OS === 'web') return onDeleteRecipe(r.id);
+    Alert.alert(`Remove “${r.title}”?`, msg, [{ text: 'Keep', style: 'cancel' }, { text: 'Remove', style: 'destructive', onPress: () => onDeleteRecipe(r.id) }]);
+  };
 
   return (
     <ScrollView
+      ref={scroller}
       style={{ flex: 1, backgroundColor: color.background }}
       contentContainerStyle={{ paddingTop: insets.top + 8, paddingBottom: insets.bottom + 32, paddingHorizontal: 20, gap: 24, maxWidth: 640, width: '100%', alignSelf: 'center' }}
       keyboardShouldPersistTaps="handled"
@@ -63,7 +77,7 @@ export function HomeScreen({ recipes, onSubmit, onOpenRecipe, onDeleteRecipe, on
       <View style={{ gap: 10 }}>
         <T v="label" style={{ color: color.textSecondary }}>Or paste a link</T>
         <View style={s.input}>
-          <TextInput
+          <TextInput maxFontSizeMultiplier={1.4}
             testID="link-input"
             value={text}
             onChangeText={setText}
@@ -90,23 +104,32 @@ export function HomeScreen({ recipes, onSubmit, onOpenRecipe, onDeleteRecipe, on
         <Btn testID="try-sample" type="tertiary" size="small" icon="play" label="Try a demo recipe" onPress={onSample} />
       </View>
 
-      {recent.length ? (
-        <View style={{ gap: 8 }}>
-          <T v="label" style={{ color: color.textSecondary }}>Cooked recently · works offline</T>
-          {recent.map((r) => (
+      {saved.length ? (
+        <View style={{ gap: 8 }} onLayout={(e) => focusRecipes && scroller.current?.scrollTo({ y: Math.max(0, e.nativeEvent.layout.y - 12), animated: true })}>
+          <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
+            <T v="label" style={{ color: color.textSecondary }}>Your recipes · work offline</T>
+            {free ? <T v="caption" accessibilityLabel={`${saved.length} of ${FREE_RECIPE_LIMIT} saved`}>{saved.length} of {FREE_RECIPE_LIMIT} saved</T> : null}
+          </View>
+          {saved.map((r) => (
             <View key={r.id} style={s.recent}>
-              <Pressable accessibilityRole="button" accessibilityLabel={`Cook ${r.title} again`} onPress={() => onOpenRecipe(r)} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+              <Pressable accessibilityRole="button" accessibilityLabel={`Cook ${r.title} again`} onPress={() => onOpenRecipe(r)} style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
                 <Image source={{ uri: thumbnailUrl(r.videoId) }} style={s.thumb} />
-                <View style={{ flex: 1 }}>
+                <View style={{ flex: 1, minWidth: 0 }}>
                   <T v="label" numberOfLines={2} style={{ fontSize: 15, lineHeight: 20 }}>{r.title}</T>
-                  <T v="caption">{r.steps.length} steps{r.channel ? ` · ${r.channel}` : ''}</T>
+                  <T v="caption" numberOfLines={1}>{r.steps.length} steps{r.channel ? ` · ${r.channel}` : ''}</T>
                 </View>
               </Pressable>
-              <Pressable accessibilityRole="button" accessibilityLabel={`Remove ${r.title}`} onPress={() => onDeleteRecipe(r.id)} hitSlop={6} style={s.remove}>
+              <Pressable accessibilityRole="button" accessibilityLabel={`Remove ${r.title}`} onPress={() => remove(r)} hitSlop={6} style={s.remove}>
                 <Icon name="close" size={18} color={color.textSecondary} />
               </Pressable>
             </View>
           ))}
+          {full ? (
+            <View style={s.fullNote}>
+              <T v="supporting" style={{ color: color.text }}>Your 5 spots are full. Remove one to add a new recipe, or get unlimited recipes with Plus.</T>
+              <Btn type="secondary" size="small" label="See Plus" onPress={onUpgrade} />
+            </View>
+          ) : null}
         </View>
       ) : null}
     </ScrollView>
@@ -136,4 +159,5 @@ const s = StyleSheet.create({
   recent: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: color.surface, borderRadius: radius.button, borderWidth: 1, borderColor: color.divider, padding: 8 },
   thumb: { width: 72, height: 44, borderRadius: radius.thumb, backgroundColor: color.videoBg },
   remove: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  fullNote: { gap: 10, padding: 14, borderRadius: radius.button, backgroundColor: color.primaryContainer },
 });

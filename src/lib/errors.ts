@@ -17,11 +17,12 @@ export type ErrorCode =
   | 'DAILY_LIMIT'
   | 'VIDEO_LIMIT'
   | 'RECIPE_LIMIT'
+  | 'PLUS_RECIPE_LIMIT'
   | 'NETWORK'
   | 'CANCELLED'
   | 'UNKNOWN';
 
-export type ErrorAction = 'try-another' | 'retry' | 'open-settings' | 'open-youtube' | 'upgrade';
+export type ErrorAction = 'try-another' | 'retry' | 'open-settings' | 'open-youtube' | 'upgrade' | 'manage-recipes';
 
 export type ErrorCopy = {
   title: string;
@@ -194,7 +195,7 @@ export const ERROR_COPY: Record<ErrorCode, ErrorCopy> = {
   DAILY_LIMIT: {
     title: "You've used today's smart recipes",
     message: 'There is a daily limit on how many recipes the AI can read for you. It frees up again 24 hours after you used it.',
-    tips: ['Saved recipes always work, with or without internet.', 'Plus has a much higher daily limit.'],
+    tips: ['Saved recipes always work, with or without internet.', 'Plus gives you 50 new recipes a day.'],
     actions: ['upgrade', 'try-another'],
     icon: 'clock',
     tone: 'warn',
@@ -211,10 +212,18 @@ export const ERROR_COPY: Record<ErrorCode, ErrorCopy> = {
     tone: 'info',
   },
   RECIPE_LIMIT: {
-    title: 'Your recipe shelf is full',
-    message: 'The free plan keeps up to 5 recipes on your phone at a time.',
-    tips: ['Delete a recipe you have finished with from the home screen, then try again.', 'Plus has no limit and keeps every recipe in the cloud.'],
-    actions: ['upgrade', 'try-another'],
+    title: 'You have 5 saved recipes',
+    message: 'The free plan keeps 5 recipes at a time. Remove one you have finished with to add this one.',
+    tips: ['Plus keeps unlimited recipes, saved in the cloud on every phone you sign in on.'],
+    actions: ['manage-recipes', 'upgrade'],
+    icon: 'book',
+    tone: 'info',
+  },
+  PLUS_RECIPE_LIMIT: {
+    title: 'Your recipe box is full',
+    message: 'You have 100 saved recipes. Remove one you have finished with to add this one.',
+    tips: [],
+    actions: ['manage-recipes'],
     icon: 'book',
     tone: 'info',
   },

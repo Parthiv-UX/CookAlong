@@ -23,6 +23,7 @@ const I: Record<string, El[]> = {
     { p: 'M6 3V8H11', s: true },
   ],
   chev: [{ p: 'M9 5L16 12L9 19', s: true }],
+  chev_down: [{ p: 'M5 9L12 16L19 9', s: true }],
   mic: [{ r: [8.5, 3, 7, 12, 3.5] }, { p: 'M5.5 11C5.5 17 18.5 17 18.5 11M12 17V21', s: true }],
   mic_off: [
     { p: 'M8.5 6.5C8.5 2 15.5 2 15.5 6.5V11M8.5 9V11C8.5 14 12 15.5 14 14', s: true },
@@ -77,7 +78,7 @@ export const ICON_NAMES = Object.keys(I) as IconName[];
 
 /** `color` paints the icon; circle_check is a filled disc with a white tick, as in Figma. */
 export function Icon({ name, size = 24, color = tokens.text }: { name: IconName; size?: number; color?: string }) {
-  const els = I[name];
+  const els = I[name] ?? []; // an unknown name draws nothing instead of crashing
   const inverse = name === 'circle_check';
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">

@@ -4,6 +4,7 @@
  */
 import React from 'react';
 import { Pressable, StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
+import { AppText } from './AppText';
 import { Icon, type IconName } from './icons';
 import { color, CONTROL_HEIGHT, font, radius, text } from '../theme';
 import type { StepKind } from '../types';
@@ -11,11 +12,14 @@ import type { StepKind } from '../types';
 // ---------------------------------------------------------------------------------------------
 // Text
 // ---------------------------------------------------------------------------------------------
+/** How far each text style may grow with the phone's font setting (body text grows most; labels inside controls least). */
+const FONT_CAP: Partial<Record<keyof typeof text, number>> = { label: 1.3, caption: 1.3, quantity: 1.3, stepTitle: 1.2, display: 1.25, answer: 1.2, timer: 1, button: 1.3, buttonNext: 1.2 };
+
 export function T({ v = 'body', style, children, ...rest }: { v?: keyof typeof text; style?: StyleProp<TextStyle>; children: React.ReactNode } & React.ComponentProps<typeof Text>) {
   return (
-    <Text maxFontSizeMultiplier={1.6} {...rest} style={[text[v], style]}>
+    <AppText maxFontSizeMultiplier={FONT_CAP[v] ?? 1.6} {...rest} style={[text[v], style]}>
       {children}
-    </Text>
+    </AppText>
   );
 }
 
@@ -76,7 +80,7 @@ export function Btn({
       ]}
     >
       {icon ? <Icon name={icon} size={large ? 22 : 18} color={v.fg} /> : null}
-      <Text maxFontSizeMultiplier={1.4} style={[large ? text.button : text.label, { color: v.fg }]}>{label}</Text>
+      <AppText maxFontSizeMultiplier={1.4} style={[large ? text.button : text.label, { color: v.fg }]}>{label}</AppText>
       {iconAfter ? <Icon name={iconAfter} size={large ? 22 : 18} color={v.fg} /> : null}
     </Pressable>
   );
@@ -114,10 +118,10 @@ export function CookingControls({
         accessibilityState={{ disabled: !canGoBack }}
         disabled={!canGoBack}
         onPress={onPrevious}
-        style={({ pressed }) => [s.ctrl, { width: compact ? 76 : 88, backgroundColor: pressed ? color.surfaceMuted : color.surface, borderWidth: 1.5, borderColor: color.outline }, !canGoBack && { opacity: 0.38 }]}
+        style={({ pressed }) => [s.ctrl, { flex: compact ? 0.85 : 0.9, minWidth: 64, backgroundColor: pressed ? color.surfaceMuted : color.surface, borderWidth: 1.5, borderColor: color.outline }, !canGoBack && { opacity: 0.38 }]}
       >
         <Icon name="arrow_back" size={24} />
-        <T v="label">Previous</T>
+        <T v="label" numberOfLines={1} maxFontSizeMultiplier={1.15}>Previous</T>
       </Pressable>
       <Pressable
         testID="control-repeat"
@@ -128,13 +132,13 @@ export function CookingControls({
         onPress={onRepeat}
         style={({ pressed }) => [
           s.ctrl,
-          { width: compact ? 84 : 96, backgroundColor: pressed || repeating ? color.primaryContainerActive : color.primaryContainer },
+          { flex: compact ? 0.9 : 1, minWidth: 68, backgroundColor: pressed || repeating ? color.primaryContainerActive : color.primaryContainer },
           repeating && { borderWidth: 1.5, borderColor: color.primary },
           !canRepeat && { opacity: 0.38 },
         ]}
       >
         <Icon name="replay" size={24} color={color.primaryInk} />
-        <T v="label" style={{ color: color.primaryInk }}>{repeating ? 'Repeating' : 'Repeat'}</T>
+        <T v="label" numberOfLines={1} maxFontSizeMultiplier={1.15} adjustsFontSizeToFit style={{ color: color.primaryInk }}>{repeating ? 'Repeating' : 'Repeat'}</T>
       </Pressable>
       <Pressable
         testID="control-next"
@@ -143,7 +147,7 @@ export function CookingControls({
         onPress={onNext}
         style={({ pressed }) => [s.ctrl, s.next, { backgroundColor: pressed ? color.primaryPressed : color.primary }]}
       >
-        <Text maxFontSizeMultiplier={1.3} style={text.buttonNext}>{isLast ? 'Finish' : 'Next'}</Text>
+        <AppText maxFontSizeMultiplier={1.3} style={text.buttonNext}>{isLast ? 'Finish' : 'Next'}</AppText>
         <Icon name={isLast ? 'check' : 'chev'} size={24} color={color.onPrimary} />
       </Pressable>
     </View>
@@ -167,7 +171,7 @@ export function Chip({ kind, label }: { kind: ChipKind; label?: string }) {
   return (
     <View style={[s.chip, { backgroundColor: c.bg }, c.border ? { borderWidth: 1, borderColor: c.border } : null]}>
       <Icon name={c.icon} size={16} color={c.fg} />
-      <T v="caption" style={{ color: c.fg }}>{label ?? c.label}</T>
+      <T v="caption" numberOfLines={1} style={{ color: c.fg }}>{label ?? c.label}</T>
     </View>
   );
 }
@@ -186,7 +190,7 @@ export function StepTypeTag({ kind }: { kind: StepKind }) {
   return (
     <View style={s.tag} accessibilityLabel={`Step type: ${k.label}`}>
       <Icon name={k.icon} size={18} color={color.textSecondary} />
-      <T v="label" style={{ color: color.textSecondary }}>{k.label}</T>
+      <T v="label" numberOfLines={1} style={{ color: color.textSecondary }}>{k.label}</T>
     </View>
   );
 }
@@ -194,17 +198,17 @@ export function StepTypeTag({ kind }: { kind: StepKind }) {
 // ---------------------------------------------------------------------------------------------
 // Swap button (v2) · makes alternatives discoverable by touch.
 // ---------------------------------------------------------------------------------------------
-export function SwapButton({ onPress, ingredient }: { onPress: () => void; ingredient: string }) {
+export function SwapButton({ onPress, ingredient, iconOnly }: { onPress: () => void; ingredient: string; iconOnly?: boolean }) {
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`Swap ${ingredient}`}
       onPress={onPress}
       hitSlop={6}
-      style={({ pressed }) => [s.swap, { backgroundColor: pressed ? color.surfaceMuted : color.surface }]}
+      style={({ pressed }) => [s.swap, iconOnly && { minWidth: 44, width: 44, paddingLeft: 0, paddingRight: 0 }, { backgroundColor: pressed ? color.surfaceMuted : color.surface }]}
     >
       <Icon name="swap" size={18} />
-      <T v="label">Swap</T>
+      {iconOnly ? null : <T v="label" numberOfLines={1}>Swap</T>}
     </Pressable>
   );
 }
@@ -230,7 +234,7 @@ export function HandsFreeSwitch({ on, disabled, onToggle, compact }: { on: boole
       <View style={[s.track, compact && { width: 34, height: 20 }, { backgroundColor: on ? color.primary : color.progressUpcoming, alignItems: on ? 'flex-end' : 'flex-start' }]}>
         <View style={[s.knob, compact && { width: 14, height: 14 }]} />
       </View>
-      {!compact ? <T v="caption">Hands-free</T> : null}
+      {!compact ? <T v="caption" numberOfLines={1} maxFontSizeMultiplier={1.15} style={{ fontFamily: font.semibold }}>Hands-free</T> : null}
     </Pressable>
   );
 }
@@ -287,6 +291,10 @@ export function IngredientList({
   onSwap: (id: string) => void;
   layout?: 'rows' | 'tiles' | 'stack';
 }) {
+  // Narrow column (small phone, or the right half in landscape): smaller amounts and an icon-only Swap,
+  // so the ingredient name keeps room for at least a couple of words per line.
+  const [w, setW] = React.useState(0);
+  const narrow = w > 0 && w < 330;
   if (!rows.length) return null;
   if (layout === 'tiles') {
     return (
@@ -319,7 +327,7 @@ export function IngredientList({
     );
   }
   return (
-    <View style={s.ingList}>
+    <View style={s.ingList} onLayout={(e) => setW(Math.round(e.nativeEvent.layout.width))}>
       {rows.map((r, i) => {
         const asked = askedId === r.id;
         return (
@@ -329,9 +337,9 @@ export function IngredientList({
             accessibilityLabel={`${r.quantity ?? 'Amount not stated'}, ${r.name}`}
             style={[s.ingRow, i > 0 && { borderTopWidth: 1, borderTopColor: color.divider }, asked && { backgroundColor: color.saffronContainer }]}
           >
-            <T v="quantity" style={s.qty}>{r.quantity ?? '—'}</T>
-            <T v="bodyMedium" style={{ flex: 1 }}>{r.name}</T>
-            {asked ? <Chip kind="asked" /> : r.canSwap ? <SwapButton ingredient={r.name} onPress={() => onSwap(r.id)} /> : null}
+            <T v="quantity" style={[s.qty, narrow && { fontSize: 19, lineHeight: 24, minWidth: 52 }]}>{r.quantity ?? '—'}</T>
+            <T v="bodyMedium" style={{ flex: 1, minWidth: 0 }}>{r.name}</T>
+            {asked ? <Chip kind="asked" /> : r.canSwap ? <SwapButton ingredient={r.name} iconOnly={narrow} onPress={() => onSwap(r.id)} /> : null}
           </View>
         );
       })}
@@ -376,11 +384,11 @@ const s = StyleSheet.create({
   btn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 16 },
   controls: { flexDirection: 'row', gap: 8, height: CONTROL_HEIGHT },
   ctrl: { height: CONTROL_HEIGHT, borderRadius: radius.card, alignItems: 'center', justifyContent: 'center', gap: 2 },
-  next: { flex: 1, flexDirection: 'row', gap: 6 },
+  next: { flex: 1.6, flexDirection: 'row', gap: 6 },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 4, paddingLeft: 8, paddingRight: 10, borderRadius: radius.pill, alignSelf: 'flex-start' },
   tag: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 4, paddingLeft: 8, paddingRight: 12, borderRadius: radius.pill, backgroundColor: color.surfaceMuted, alignSelf: 'flex-start' },
   swap: { flexDirection: 'row', alignItems: 'center', gap: 4, height: 44, minWidth: 80, paddingLeft: 8, paddingRight: 12, borderRadius: radius.button, borderWidth: 1.5, borderColor: color.outline, justifyContent: 'center' },
-  switchBox: { width: 76, height: 56, borderRadius: radius.card, borderWidth: 1.5, backgroundColor: color.surface, alignItems: 'center', justifyContent: 'center', gap: 4 },
+  switchBox: { minWidth: 84, paddingHorizontal: 8, height: 56, borderRadius: radius.card, borderWidth: 1.5, backgroundColor: color.surface, alignItems: 'center', justifyContent: 'center', gap: 4 },
   switchCompact: { minWidth: 48, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   track: { width: 40, height: 24, borderRadius: 12, paddingHorizontal: 3, justifyContent: 'center' },
   knob: { width: 18, height: 18, borderRadius: 9, backgroundColor: '#FFFFFF' },
@@ -390,7 +398,7 @@ const s = StyleSheet.create({
   timerChip: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 28, paddingLeft: 8, paddingRight: 12, borderRadius: radius.pill, backgroundColor: color.saffronContainer, borderWidth: 1, borderColor: color.saffron },
   ingList: { backgroundColor: color.surface, borderRadius: radius.card, borderWidth: 1, borderColor: color.divider, overflow: 'hidden' },
   ingRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 50, paddingVertical: 8, paddingHorizontal: 16 },
-  qty: { minWidth: 64, maxWidth: 120 },
+  qty: { minWidth: 64, maxWidth: '38%' },
   tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   tile: { flexGrow: 1, flexBasis: 96, minHeight: 72, backgroundColor: color.surface, borderRadius: radius.card, borderWidth: 1, borderColor: color.divider, padding: 12, gap: 2 },
   stackRow: { paddingVertical: 8, gap: 2 },

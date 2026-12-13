@@ -78,9 +78,9 @@ export function SettingsScreen({ settings, onSave, onBack, onClearRecipes, accou
               <Button label="Sign in" icon="log-in" variant="secondary" small onPress={onSignIn} testID="sign-in" />
             </>
           ) : (
-          <View style={{ flexDirection: 'row', gap: 10 }}>
-            <Button label="Sign out" icon="log-out" variant="secondary" small style={{ flex: 1 }} onPress={onSignOut} testID="sign-out" />
-            <Button label="Delete account" icon="trash-2" variant="danger" small style={{ flex: 1 }} onPress={() => Alert.alert('Delete your account?', 'This permanently deletes your account and any recipes saved in the cloud. Recipes on this phone stay until you delete them. This cannot be undone.', [{ text: 'Keep my account', style: 'cancel' }, { text: 'Delete', style: 'destructive', onPress: onDeleteAccount }])} />
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+            <Button label="Sign out" icon="log-out" variant="secondary" small style={{ flexGrow: 1, flexBasis: 150 }} onPress={onSignOut} testID="sign-out" />
+            <Button label="Delete account" icon="trash-2" variant="danger" small style={{ flexGrow: 1, flexBasis: 150 }} onPress={() => Alert.alert('Delete your account?', 'This permanently deletes your account and any recipes saved in the cloud. Recipes on this phone stay until you delete them. This cannot be undone.', [{ text: 'Keep my account', style: 'cancel' }, { text: 'Delete', style: 'destructive', onPress: onDeleteAccount }])} />
           </View>
           )}
         </Card>
@@ -99,14 +99,14 @@ export function SettingsScreen({ settings, onSave, onBack, onClearRecipes, accou
           <View style={{ gap: 6 }}>
             <Txt variant="label">2. Paste it here</Txt>
             <View style={styles.field}>
-              <TextInput testID="gemini-key" value={s.geminiKey} onChangeText={(v) => setS({ ...s, geminiKey: v })} placeholder="AIza…" placeholderTextColor={colors.inkFaint} secureTextEntry={!show} autoCapitalize="none" autoCorrect={false} style={styles.input} />
+              <TextInput maxFontSizeMultiplier={1.4} testID="gemini-key" value={s.geminiKey} onChangeText={(v) => setS({ ...s, geminiKey: v })} placeholder="AIza…" placeholderTextColor={colors.inkFaint} secureTextEntry={!show} autoCapitalize="none" autoCorrect={false} style={styles.input} />
               <IconButton name={show ? 'eye-off' : 'eye'} label={show ? 'Hide key' : 'Show key'} onPress={() => setShow(!show)} size={18} />
             </View>
           </View>
           <View style={{ gap: 6 }}>
             <Txt variant="label">Model</Txt>
             <View style={styles.field}>
-              <TextInput value={s.geminiModel} onChangeText={(v) => setS({ ...s, geminiModel: v })} placeholder={DEFAULT_MODEL} placeholderTextColor={colors.inkFaint} autoCapitalize="none" autoCorrect={false} style={styles.input} />
+              <TextInput maxFontSizeMultiplier={1.4} value={s.geminiModel} onChangeText={(v) => setS({ ...s, geminiModel: v })} placeholder={DEFAULT_MODEL} placeholderTextColor={colors.inkFaint} autoCapitalize="none" autoCorrect={false} style={styles.input} />
             </View>
             <Txt variant="caption">Leave as is unless Google renames it. The free plan only includes some models.</Txt>
           </View>
@@ -123,7 +123,7 @@ export function SettingsScreen({ settings, onSave, onBack, onClearRecipes, accou
           <Txt variant="bodySoft">Lets me read the video description and the creator's own comments, which often hold exact amounts. Free, but takes a few minutes to set up. Part of Plus, or free if you use your own Gemini key.</Txt>
           <Button label="How to get a YouTube Data API key" icon="external-link" variant="secondary" small onPress={() => void Linking.openURL('https://developers.google.com/youtube/v3/getting-started')} />
           <View style={styles.field}>
-            <TextInput testID="youtube-key" value={s.youtubeKey} onChangeText={(v) => setS({ ...s, youtubeKey: v })} placeholder="AIza…" placeholderTextColor={colors.inkFaint} secureTextEntry={!show} autoCapitalize="none" autoCorrect={false} style={styles.input} />
+            <TextInput maxFontSizeMultiplier={1.4} testID="youtube-key" value={s.youtubeKey} onChangeText={(v) => setS({ ...s, youtubeKey: v })} placeholder="AIza…" placeholderTextColor={colors.inkFaint} secureTextEntry={!show} autoCapitalize="none" autoCorrect={false} style={styles.input} />
           </View>
         </Card>
 

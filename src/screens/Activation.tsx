@@ -38,6 +38,8 @@ type Props = {
   onRetry: () => void;
   onSettings: () => void;
   onUpgrade: () => void;
+  /** Shelf full: go to the saved-recipes list to remove one. */
+  onManageRecipes: () => void;
 };
 
 export function ActivationSheet(p: Props) {
@@ -125,7 +127,7 @@ export function ActivationSheet(p: Props) {
               </>
             ) : null}
 
-            {p.phase === 'error' && p.error ? <SheetError error={p.error} overSource={p.overSource} onRetry={p.onRetry} onCancel={p.onCancel} onSettings={p.onSettings} onUpgrade={p.onUpgrade} /> : null}
+            {p.phase === 'error' && p.error ? <SheetError error={p.error} overSource={p.overSource} onRetry={p.onRetry} onCancel={p.onCancel} onSettings={p.onSettings} onUpgrade={p.onUpgrade} onManageRecipes={p.onManageRecipes} /> : null}
           </ScrollView>
         </SheetFrame>
       </View>
@@ -169,13 +171,14 @@ function PrepRow({ label, done, note }: { label: string; done: boolean; note?: s
   );
 }
 
-function SheetError({ error, overSource, onRetry, onCancel, onSettings, onUpgrade }: { error: AppError; overSource: boolean; onRetry: () => void; onCancel: () => void; onSettings: () => void; onUpgrade: () => void }) {
+function SheetError({ error, overSource, onRetry, onCancel, onSettings, onUpgrade, onManageRecipes }: { error: AppError; overSource: boolean; onRetry: () => void; onCancel: () => void; onSettings: () => void; onUpgrade: () => void; onManageRecipes: () => void }) {
   const copy = ERROR_COPY[error.code];
   const act: Record<ErrorAction, { label: string; run: () => void }> = {
     'try-another': { label: overSource ? 'Back to YouTube' : 'Try another video', run: onCancel },
     retry: { label: 'Try again', run: onRetry },
     'open-settings': { label: 'Open Settings', run: onSettings },
     upgrade: { label: 'See Cooking Assist Plus', run: onUpgrade },
+    'manage-recipes': { label: 'Choose one to remove', run: onManageRecipes },
     'open-youtube': { label: 'Open on YouTube', run: () => error.videoId && void Linking.openURL(watchUrl(error.videoId)) },
   };
   const actions = copy.actions.filter((a) => a !== 'open-youtube' || error.videoId);

@@ -13,7 +13,7 @@ import { AppError, toAppError } from './src/lib/errors';
 import { processVideo, type Stage } from './src/lib/pipeline';
 import { clearRecipes, clearStatus, deleteRecipe, findCached, loadRecipes, loadSettings, loadStatus, saveRecipe, saveSettings, saveStatus } from './src/lib/storage';
 import { extractUrl, fetchOEmbed, parseVideoId } from './src/lib/youtube';
-import { DEFAULT_STATUS, type AccountStatus } from './src/lib/plan';
+import { DEFAULT_STATUS, atRecipeLimit, featuresFor, type AccountStatus } from './src/lib/plan';
 import { setAccessTokenProvider } from './src/lib/ai';
 import { supabase } from './src/lib/supabase';
 import { deleteAccount, exchangeFromUrl, signOut } from './src/lib/auth';
@@ -64,6 +64,7 @@ function Root() {
   const [stages, setStages] = useState<StageMap>(BLANK);
   const [session, setSession] = useState<Session | null>(null);
   const [authReady, setAuthReady] = useState(false);
+  const [focusRecipes, setFocusRecipes] = useState(false);
   const [recovery, setRecovery] = useState(false);
   const [status, setStatus] = useState<AccountStatus>(DEFAULT_STATUS);
   const abort = useRef<AbortController | null>(null);
@@ -170,6 +171,10 @@ function Root() {
       const cached = meta.videoId ? await findCached(meta.videoId) : null;
       if (cached) return setRoute({ ...base, phase: 'ready', recipe: cached });
       const plan = statusRef.current.plan;
+      // Shelf full (free 5, Plus 100)? Say so before spending any AI. A recipe already on the phone opened above.
+      if (atRecipeLimit(featuresFor(plan, !!settingsRef.current.geminiKey), recipesRef.current)) {
+        return setRoute({ ...base, phase: 'error', error: new AppError(plan === 'paid' ? 'PLUS_RECIPE_LIMIT' : 'RECIPE_LIMIT') });
+      }
       setRoute({ ...base, phase: 'preparing' });
       try {
         const { recipe } = await processVideo(input, settingsRef.current, (stage: Stage, st) => setStages((p) => ({ ...p, [stage]: st })), {
@@ -285,8 +290,14 @@ function Root() {
   const home = (
     <HomeScreen
       recipes={recipes}
+      plan={status.plan}
+      focusRecipes={focusRecipes}
+      onUpgrade={() => setRoute({ name: 'paywall' })}
       onSubmit={(t) => openLink(t, false)}
-      onOpenRecipe={(r) => setRoute({ name: 'cook', recipe: r, fromShare: false })}
+      onOpenRecipe={(r) => {
+        setFocusRecipes(false);
+        setRoute({ name: 'cook', recipe: r, fromShare: false });
+      }}
       onDeleteRecipe={async (id) => {
         await deleteRecipe(id);
         if (statusRef.current.plan === 'paid' && !anonymousRef.current) void deleteCloudRecipe(id).catch(() => {});
@@ -321,6 +332,10 @@ function Root() {
             onRetry={() => void prepare(route.input, route.fromShare, { videoId: route.videoId, title: route.title, channel: route.channel })}
             onSettings={() => setRoute({ name: 'settings' })}
             onUpgrade={() => setRoute({ name: 'paywall' })}
+            onManageRecipes={() => {
+              setFocusRecipes(true);
+              setRoute({ name: 'home' });
+            }}
           />
         </>
       );
